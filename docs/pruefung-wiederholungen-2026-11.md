@@ -31,3 +31,21 @@ Auslieferungen über die Woche zählen). Erwartung:
 - Vorrat: Anteil Wiederholungen innerhalb der Woche unter 10 %. Solange Klaras App nur 100 Fragen kennt, kann er kaum
   sinken; dann zuerst klären, ob der iOS-Build mit dem neuen App-Teil bei ihr installiert ist (`profiles.app_stand`).
 - Außerdem `game_sessions` für Klara: Richtig-Quote weiter um 70 %, Rundenzahl ähnlich.
+
+## Ergebnis der Nachprüfung (05.–08.12.2026)
+
+**Nicht sauber messbar, weil die KI seit 04.12.2026 abends ausgefallen ist.**
+
+- `ai_model_metrics`: Gemini direkt antwortet seit 06.11.2026 mit HTTP 402 (letzter Erfolg 08.11.), OpenRouter übernahm
+  alles. OpenRouter antwortet seit 03.12. 17:50 UTC teilweise, seit 04.12. 17:45 UTC durchgehend mit HTTP 402 (Guthaben).
+  Seit 05.12. scheitert jeder KI-Aufruf: Fragen-Erzeugung, Antwortprüfung, Erklärungen, KI-Tutor, Lernpläne,
+  Qualitätsprüfung. Kinder bekommen seitdem nur noch Fragen aus dem Vorrat (`Cache fallback`, am 04.12. bereits 199-mal)
+  und Grundlagen-Aufgaben. Das erhöht Wiederholungen zwangsläufig.
+- Die Funktionsprotokolle reichen nur noch rund einen Tag zurück (am 21.11. noch eine Woche). Die geplante Wochen-Auswertung
+  über `query_logs` ist damit nicht möglich; für 28.11.–03.12. kam nichts mehr zurück.
+- Was sich messen ließ, 04.12.2026 (Tag mit Teilausfall): 11 Grundlagen-Aufgaben aus 9 Mustern (Ausgangswert 20.11.: 42 aus 18),
+  0 „repeated question“ (vorher 3), 38 Mathe-Anfragen Klasse 7 (vorher 70).
+- Klara: App-Stand weiter 20261022 (neuer iOS-Build mit 300er-Liste nicht installiert). Runden 28.11.–04.12.: 159 (davon 158 Mathe),
+  Richtig-Quote 69,2 % (14.–20.11.: 152 Runden, 65,5 %). Schwierigkeit unverändert passend.
+- Nächster Schritt: KI-Guthaben/Abrechnung wiederherstellen (Betreiber), danach eine Woche laufen lassen und erneut prüfen,
+  diesmal mit einer täglichen Abfrage (Protokolle halten nur einen Tag).
