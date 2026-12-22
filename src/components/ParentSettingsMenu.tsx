@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { GradeManagement } from '@/components/GradeManagement';
 import { ParentScreenTimeRequests } from '@/components/ParentScreenTimeRequests';
 import { ReferralCard } from '@/components/parent/ReferralCard';
-import { Loader2, Save, Plus, Copy, Users, Key, Trash2, RefreshCw, Settings, Calendar, Clock, ArrowLeft, BookOpen, GraduationCap, Languages, Globe, FlaskConical, Atom, Leaf, Columns3, User, Smartphone, Gift } from 'lucide-react';
+import { Loader2, Save, Plus, Copy, Users, Key, Trash2, RefreshCw, Settings, Calendar, Clock, ArrowLeft, BookOpen, GraduationCap, Languages, Globe, FlaskConical, Atom, Leaf, Columns3, Croissant, User, Smartphone, Gift } from 'lucide-react';
 
 interface ParentSettings {
   weekday_max_minutes: number;
@@ -29,6 +29,7 @@ interface ParentSettings {
   biology_seconds_per_task: number;
   chemistry_seconds_per_task: number;
   latin_seconds_per_task: number;
+  french_seconds_per_task: number;
 }
 
 interface ChildSettings {
@@ -45,6 +46,7 @@ interface ChildSettings {
   biology_seconds_per_task: number;
   chemistry_seconds_per_task: number;
   latin_seconds_per_task: number;
+  french_seconds_per_task: number;
 }
 
 interface ParentSettingsMenuProps {
@@ -65,6 +67,7 @@ export function ParentSettingsMenu({ userId, onBack }: ParentSettingsMenuProps) 
     biology_seconds_per_task: 30,
     chemistry_seconds_per_task: 30,
     latin_seconds_per_task: 30,
+    french_seconds_per_task: 30,
   });
   const [childSettings, setChildSettings] = useState<ChildSettings[]>([]);
   const [newPassword, setNewPassword] = useState('');
@@ -135,6 +138,7 @@ export function ParentSettingsMenu({ userId, onBack }: ParentSettingsMenuProps) 
           biology_seconds_per_task: 30,
           chemistry_seconds_per_task: 30,
           latin_seconds_per_task: 30,
+    french_seconds_per_task: 30,
         };
       });
 
@@ -171,6 +175,7 @@ export function ParentSettingsMenu({ userId, onBack }: ParentSettingsMenuProps) 
             biology_seconds_per_task: childSetting.biology_seconds_per_task,
             chemistry_seconds_per_task: childSetting.chemistry_seconds_per_task,
             latin_seconds_per_task: childSetting.latin_seconds_per_task,
+            french_seconds_per_task: childSetting.french_seconds_per_task,
           });
 
         if (error) throw error;
@@ -372,6 +377,7 @@ export function ParentSettingsMenu({ userId, onBack }: ParentSettingsMenuProps) 
     { key: 'biology', name: 'Biologie', icon: Leaf },
     { key: 'chemistry', name: 'Chemie', icon: FlaskConical },
     { key: 'latin', name: 'Latein', icon: Columns3 },
+    { key: 'french', name: 'Französisch', icon: Croissant },
   ];
 
   return (

@@ -46,6 +46,7 @@ const DEFAULT_CHILD_SETTINGS = {
   geography_seconds_per_task: 30,
   history_seconds_per_task: 30,
   latin_seconds_per_task: 30,
+  french_seconds_per_task: 30,
   chemistry_seconds_per_task: 30,
   biology_seconds_per_task: 30,
   physics_seconds_per_task: 30,

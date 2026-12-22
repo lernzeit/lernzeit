@@ -111,6 +111,7 @@ function toGermanSubject(subject: unknown): string {
     biology: "Biologie",
     chemistry: "Chemie",
     latin: "Latein",
+    french: "Französisch",
   };
   return map[key] || (subject ? String(subject) : "");
 }

@@ -14,7 +14,7 @@
  * andere laeuft unveraendert, crypto.subtle inklusive.
  */
 import * as esbuild from 'esbuild';
-import { readdirSync, statSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -142,6 +142,12 @@ const dateien = findeTests(wurzel);
 if (dateien.length === 0) {
   console.log('Keine Testdateien gefunden.');
   process.exit(0);
+}
+
+// Der Französisch-Vergleich liegt in App und Server; beide Fassungen muessen gleich sein.
+if (readFileSync(join(wurzel, '_shared/franzoesisch.ts'), 'utf8') !== readFileSync(new URL('../src/lib/franzoesisch.ts', import.meta.url), 'utf8')) {
+  console.error('src/lib/franzoesisch.ts und supabase/functions/_shared/franzoesisch.ts sind verschieden.');
+  process.exit(1);
 }
 
 const arbeitsordner = mkdtempSync(join(tmpdir(), 'lernzeit-edge-'));

@@ -182,7 +182,7 @@ export const seiten: Inhaltsseite[] = [
             ['Deutsch', '1 bis 10'],
             ['Sachkunde', '1 bis 4'],
             ['Englisch', '3 bis 10'],
-            ['Erdkunde, Geschichte, Physik, Biologie, Latein', '5 bis 10'],
+            ['Erdkunde, Geschichte, Physik, Biologie, Latein, Französisch', '5 bis 10'],
             ['Chemie', '7 bis 10'],
           ],
         },

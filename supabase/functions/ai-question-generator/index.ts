@@ -13,6 +13,8 @@ import {
   THEORY_SUBJECTS,
   type QuestionCategory,
 } from "../_shared/question-prompt.ts";
+import { fehlenAkzente, hatZeichensalat } from '../_shared/franzoesisch.ts';
+import { FRANZOESISCH_REGEL, franzoesischStoff } from '../_shared/franzoesisch-prompt.ts';
 import { cleanHint, hatAuszeichnung, hatCodeReste, parseChoiceOptions } from '../_shared/choice-options.ts';
 import { grundlagenAnteil, grundlagenFrage } from '../_shared/grundlagen-mathe.ts';
 
@@ -23,7 +25,7 @@ const corsHeaders = {
 
 // Input validation constants
 const VALID_GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-const VALID_SUBJECTS = ['math', 'german', 'english', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin', 'science'] as const;
+const VALID_SUBJECTS = ['math', 'german', 'english', 'french', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin', 'science'] as const;
 const VALID_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const VALID_QUESTION_TYPES = ['MULTIPLE_CHOICE', 'FREETEXT', 'SORT', 'MATCH', 'DRAG_DROP', 'FILL_BLANK'] as const;
 
@@ -226,6 +228,7 @@ serve(async (req) => {
       geography: { min: 5, max: 10 }, history: { min: 5, max: 10 },
       physics: { min: 5, max: 10 }, biology: { min: 5, max: 10 },
       chemistry: { min: 7, max: 10 }, latin: { min: 5, max: 10 },
+      french: { min: 5, max: 10 },
     };
     const constraint = SUBJECT_GRADE_CONSTRAINTS[subject];
     if (constraint && (grade < constraint.min || grade > constraint.max)) {
@@ -649,7 +652,13 @@ serve(async (req) => {
           rawCorrectAnswer = { blanks };
         }
 
-        if (!isRenderableQuestionPayload(rawType, rawCorrectAnswer, rawOptions, rawQuestionText, rawTask)) {
+        // Kaputte Zeichen („Ã©“) in jedem Fach, weggelassene Akzente nur in Französisch
+        const alleTexte = JSON.stringify([rawQuestionText, rawTask, rawOptions, rawCorrectAnswer, question.hint]);
+        if (hatZeichensalat(alleTexte) || (subject === 'french' && fehlenAkzente(alleTexte))) {
+          lastError = 'broken or missing special characters';
+          console.warn(`⚠️ Zeichen kaputt oder Akzente fehlen: ${alleTexte.slice(0, 300)}`);
+          question = null;
+        } else if (!isRenderableQuestionPayload(rawType, rawCorrectAnswer, rawOptions, rawQuestionText, rawTask)) {
           lastError = `invalid ${String(rawType).toLowerCase()} payload`;
           console.warn(`⚠️ Unrenderable: ${lastError}`);
           // Rohantwort zur Fehlersuche (nur Frageninhalt, keine Nutzerdaten).
@@ -1067,7 +1076,7 @@ ${answerFormatRule(category, subject)}
 - Keine Tautologien (Antwort darf nicht in der Frage stehen)
 - Keine Emoji-Vergleiche für physische Eigenschaften
 - Nur reiner Text: kein HTML, kein **fett**, keine _Unterstriche_, keine Anführungszeichen um ganze Antworten. Die App kann nichts unterstreichen oder hervorheben – das gemeinte Wort in der Frage nennen (z. B. „Welches Satzglied ist ‚wegen des Regens‘?“)
-- Jede Frage hat genau EINE eindeutige korrekte Antwort`;
+- Jede Frage hat genau EINE eindeutige korrekte Antwort${subject === 'french' ? `\n\n${FRANZOESISCH_REGEL}` : ''}`;
 }
 
 function buildQuestionPrompt(
@@ -1157,6 +1166,7 @@ function getSubjectGerman(subject: string): string {
     'math': 'Mathematik',
     'german': 'Deutsch',
     'english': 'Englisch',
+    'french': 'Französisch',
     'geography': 'Geografie',
     'history': 'Geschichte',
     'physics': 'Physik',
@@ -1257,6 +1267,15 @@ function selectQuestionType(subject: string, grade: number, category: QuestionCa
     return 'MATCH';
   }
   
+  if (subject === 'french') {
+    // Weniger Sortieren: kurze Sätze haben im Französischen oft mehrere richtige Reihenfolgen
+    if (rand < 0.30) return 'MULTIPLE_CHOICE';
+    if (rand < 0.55) return 'FREETEXT';
+    if (rand < 0.80) return 'FILL_BLANK';
+    if (rand < 0.95) return 'MATCH';
+    return 'SORT';
+  }
+
   // Default (english, geography, history, etc.): alle Typen
   if (rand < 0.30) return 'MULTIPLE_CHOICE';
   if (rand < 0.50) return 'FREETEXT';
@@ -1331,6 +1350,7 @@ function getSubjectContentScope(subject: string, grade: number): string {
     'english': (g) => g <= 6
       ? 'Vokabeln, einfache Grammatik (Simple Present/Past), Leseverständnis auf Englisch. Keine deutschen Grammatikfragen.'
       : 'Grammatik (Tenses, Conditionals, Passive), Vokabeln, Textverständnis, Redewendungen. Alles auf Englisch.',
+    'french': (g) => franzoesischStoff(g),
     'geography': () => 'Erdkunde: Länder, Hauptstädte, Kontinente, Klima, Landschaften, Karten. Keine Mathe, keine Grammatik.',
     'history': () => 'Geschichte: Epochen, Ereignisse, Persönlichkeiten, Ursachen & Folgen. Keine Mathe, keine Grammatik.',
     'physics': () => 'Physik: Mechanik, Elektrizität, Optik, Wärmelehre, Formeln & Berechnungen. Nur physikalische Inhalte.',

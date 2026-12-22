@@ -44,6 +44,7 @@ export const FAECHER_KLASSEN: Record<string, { min: number; max: number; name: s
   biology: { min: 5, max: 10, name: 'Biologie' },
   chemistry: { min: 7, max: 10, name: 'Chemie' },
   latin: { min: 5, max: 10, name: 'Latein' },
+  french: { min: 5, max: 10, name: 'Französisch' },
 };
 
 export function fachPasst(fach: string, klasse: number): boolean {
@@ -51,11 +52,12 @@ export function fachPasst(fach: string, klasse: number): boolean {
   return !!f && klasse >= f.min && klasse <= f.max;
 }
 
-// Eindeutige Stichworte je Fach. "Vokabeln" fehlt absichtlich (Englisch oder Latein).
+// Eindeutige Stichworte je Fach. "Vokabeln" fehlt absichtlich (Englisch, Französisch oder Latein).
 const STICHWORTE: Array<[string, RegExp]> = [
   ['math', /\b(mathe\w*|rechn\w*|br[uü]ch\w*|geometrie|gleichung\w*|prozent\w*|einmaleins|terme?|dreisatz|bruchrechnung)\b/i],
   ['german', /\b(deutsch\w*|diktat\w*|aufsatz|er[oö]rterung|rechtschreib\w*|wortarten|gedicht\w*|grammatik deutsch)\b/i],
   ['english', /\b(englisch\w*|english|simple past|present (perfect|progressive)|irregular verbs)\b/i],
+  ['french', /(?<!\p{L})(franz[oö]sisch\p{L}*(?!\s+(?:Revolution|K[oö]nig))|franzoesisch\p{L}*|fran[cç]ais|franz(?:arbeit|test)|pass[eé] compos[eé]|imparfait|futur (?:proche|simple)|subjonctif|conditionnel|d[eé]couvertes|à plus)(?!\p{L})/iu],
   ['latin', /\b(latein\w*|deklination\w*|konjugation\w* latein)\b/i],
   ['science', /\b(sachkunde|sachunterricht|hsu|heimat- und sachunterricht)\b/i],
   ['geography', /\b(erdkunde|geograph\w*|geografie|kontinent\w*|klimazonen)\b/i],

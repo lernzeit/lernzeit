@@ -16,11 +16,11 @@ export interface DailyChallenge {
   completed_at?: string;
 }
 
-const SUBJECTS = ['math', 'german', 'english', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin'];
+const SUBJECTS = ['math', 'german', 'english', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin', 'french'];
 const SUBJECT_NAMES: Record<string, string> = {
   math: 'Mathe', german: 'Deutsch', english: 'Englisch',
   geography: 'Geographie', history: 'Geschichte', physics: 'Physik',
-  biology: 'Biologie', chemistry: 'Chemie', latin: 'Latein',
+  biology: 'Biologie', chemistry: 'Chemie', latin: 'Latein', french: 'Französisch',
 };
 
 /**

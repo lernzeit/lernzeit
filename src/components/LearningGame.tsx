@@ -41,6 +41,9 @@ import { ADVENT_SCHWIERIGKEIT, type AdventErgebnis } from '@/lib/weihnachten';
 import { AdventAbschluss } from '@/components/child/AdventAbschluss';
 import { Klecksi } from '@/components/klecksi/Klecksi';
 import { AppEmpfehlung } from '@/components/AppEmpfehlung';
+import { SonderzeichenLeiste } from '@/components/game/SonderzeichenLeiste';
+import { antwortZaehlt, vergleicheAntwort } from '@/lib/antwortVergleich';
+import { zeigtSchreibweise } from '@/lib/franzoesisch';
 import { useKlecksiWahl } from '@/hooks/useKlecksi';
 
 interface LearningGameProps {
@@ -195,6 +198,9 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   // Antwortzeit der aktuellen Frage, festgehalten beim Absenden (checkAnswer).
   const answerTimeRef = useRef(0);
   const [spellingHint, setSpellingHint] = useState<string | null>(null);
+  // Französisch: Antwort nur wegen eines Akzents falsch, der Wort oder Form ändert (parle/parlé)
+  const [akzentFalsch, setAkzentFalsch] = useState(false);
+  const aufgabeRef = useRef<HTMLDivElement>(null);
   // "Lösung zeigen" getippt: kein "Fast."/"Nicht ganz.", das Kind hat nichts falsch gemacht
   const [loesungGezeigt, setLoesungGezeigt] = useState(false);
   const [selectedFeedback, setSelectedFeedback] = useState<string | null>(null);
@@ -372,6 +378,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     setShowExplanation(false);
     setSelectedFeedback(null);
     setSpellingHint(null);
+    setAkzentFalsch(false);
     setLoesungGezeigt(false);
     clearExplanation();
   };
@@ -475,12 +482,16 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     // von userAnswerText zu bestimmen: Bei leeren Luecken bleiben die
     // Trennzeichen stehen (", ") und das saehe nach einer Antwort aus.
     let hasUserInput = false;
+    // Französisch: nur Akzente fehlen (richtig, mit Hinweis) bzw. der Akzent ändert Wort oder Form (falsch)
+    let schreibweise: string | null = null;
+    let nurAkzentFalsch = false;
+    const vergleiche = (antwort: string, loesung: string) => vergleicheAntwort(antwort, loesung, fragenFach, getAufgabeText());
 
     switch (question.questionType) {
       case 'MULTIPLE_CHOICE':
         const resolvedCorrect = resolveCorrectAnswerText(question);
         correct = shouldUseTextFallbackForMultipleChoice
-          ? userTextAnswer.toLowerCase().trim() === resolvedCorrect.toLowerCase().trim()
+          ? antwortZaehlt(vergleiche(userTextAnswer, resolvedCorrect))
           : selectedOption === resolvedCorrect;
         statedAnswerText = resolvedCorrect;
         userAnswerText = shouldUseTextFallbackForMultipleChoice ? userTextAnswer : selectedOption;
@@ -494,14 +505,19 @@ export const LearningGame: React.FC<LearningGameProps> = ({
           ? String(correctAnswerRaw.value) : String(correctAnswerRaw || '');
         const userVal = userTextAnswer.toLowerCase().trim();
         const correctVal = freeTextCorrect.toLowerCase().trim();
-        const alternatives = (typeof correctAnswerRaw === 'object' ? correctAnswerRaw?.alternatives || [] : []).map((a: string) => a.toLowerCase().trim());
+        const loesungen: string[] = [freeTextCorrect, ...(typeof correctAnswerRaw === 'object' ? correctAnswerRaw?.alternatives || [] : []).map(String)];
+        const ergebnisse = loesungen.map((l) => vergleiche(userTextAnswer, l));
         // Extract numeric values for comparison (handles "10 Murmeln" vs "10")
         const extractNumber = (s: string) => s.replace(/[^\d.,\-]/g, '').replace(',', '.');
         const userNum = extractNumber(userVal);
         const correctNum = extractNumber(correctVal);
-        correct = userVal === correctVal 
-          || alternatives.includes(userVal)
+        correct = ergebnisse.some(antwortZaehlt)
           || (userNum !== '' && correctNum !== '' && userNum === correctNum);
+        if (correct && !ergebnisse.includes('gleich')) {
+          const treffer = loesungen[ergebnisse.indexOf('akzent')];
+          if (treffer && zeigtSchreibweise(userTextAnswer, treffer)) schreibweise = treffer;
+        }
+        nurAkzentFalsch = !correct && ergebnisse.includes('akzent-falsch');
         statedAnswerText = freeTextCorrect;
         userAnswerText = userTextAnswer;
         answerIsTyped = true;
@@ -548,10 +564,11 @@ export const LearningGame: React.FC<LearningGameProps> = ({
       case 'FILL_BLANK':
         const caFill = question.correctAnswer;
         const correctBlanks = caFill?.blanks || (Array.isArray(caFill) ? caFill : (typeof caFill === 'string' ? [caFill] : []));
-        correct = fillBlanks.every((answer, i) => 
-          answer.toLowerCase().trim() === String(correctBlanks[i] || '').toLowerCase().trim()
-        );
+        const luecken = fillBlanks.map((answer, i) => vergleiche(answer, String(correctBlanks[i] || '')));
+        correct = luecken.every(antwortZaehlt);
         statedAnswerText = (correctBlanks as unknown[]).map(String).join(', ');
+        if (correct && luecken.includes('akzent') && zeigtSchreibweise(fillBlanks.join(' '), statedAnswerText)) schreibweise = statedAnswerText;
+        nurAkzentFalsch = !correct && luecken.every((v) => v !== 'anders');
         userAnswerText = fillBlanks.join(', ');
         answerIsTyped = true;
         hasUserInput = fillBlanks.some((b) => b.trim().length > 0);
@@ -572,7 +589,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     // Die Pruefung laeuft nur bei lokal abgelehnter Antwort, kostet also nichts,
     // solange richtig geantwortet wird. Die erste Stufe in validate-answer
     // rechnet ohne Modell nach.
-    if (!correct && hasUserInput) {
+    // Entscheidet in Französisch allein der Akzent, steht das Ergebnis schon fest.
+    if (!correct && hasUserInput && !nurAkzentFalsch) {
       try {
         setIsValidatingAnswer(true);
         const { data, error } = await supabase.functions.invoke('validate-answer', {
@@ -621,6 +639,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
       }
     }
 
+    if (schreibweise) setSpellingHint(schreibweise);
+    setAkzentFalsch(nurAkzentFalsch);
     setIsCorrect(correct);
     setHasAnswered(true);
 
@@ -1308,7 +1328,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
             )}
             {question.hint && !hasAnswered && <HintToggle hint={question.hint} />}
 
-            <div className="mt-6 space-y-6 pb-6">
+            <div ref={aufgabeRef} className="mt-6 space-y-6 pb-6">
               {question.questionType === 'MULTIPLE_CHOICE' && !shouldUseTextFallbackForMultipleChoice && (
                 <MultipleChoiceRenderer
                   options={multipleChoiceOptions}
@@ -1397,6 +1417,12 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                 />
               )}
 
+              {/* Direkt unter dem Feld, damit die Handytastatur sie nicht verdeckt */}
+              {fragenFach === 'french' && !hasAnswered && !zahlAntwort
+                && (question.questionType === 'FREETEXT' || question.questionType === 'FILL_BLANK' || shouldUseTextFallbackForMultipleChoice) && (
+                <SonderzeichenLeiste bereich={aufgabeRef} />
+              )}
+
               {question.questionType === 'DRAG_DROP' && (
                 <DragDropRenderer
                   items={question.options?.items || []}
@@ -1449,6 +1475,9 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                     <p className="text-sm text-muted-foreground">
                       Du warst kurz außerhalb von LernZeit. Diese Aufgabe zählt ohne Zeit.
                     </p>
+                  )}
+                  {!isCorrect && akzentFalsch && (
+                    <p className="text-sm text-muted-foreground">Fast! Hier kommt es auf den Akzent an.</p>
                   )}
                   {isCorrect && spellingHint && (
                     <p className="frage-text text-sm text-gruen-text">
@@ -1744,6 +1773,9 @@ const MultipleChoiceRenderer: React.FC<{
   </div>
 );
 
+/** Sonst „verbessert“ das Handy fremdsprachige Wörter (école → Ecole). */
+const OHNE_KORREKTUR = { autoComplete: 'off', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } as const;
+
 const FreetextRenderer: React.FC<{
   value: string;
   onChange: (value: string) => void;
@@ -1774,10 +1806,7 @@ const FreetextRenderer: React.FC<{
       hasAnswered && isCorrect && "border-2 border-gruen-hell",
       hasAnswered && !isCorrect && value && "line-through decoration-rotstift decoration-2"
     )}
-    autoComplete="off"
-    autoCapitalize="off"
-    autoCorrect="off"
-    spellCheck={false}
+    {...OHNE_KORREKTUR}
   />
 );
 
@@ -2019,6 +2048,10 @@ const FillBlankRenderer: React.FC<{
   const hasOptions = options.length > 0;
   const useChipSelection = hasOptions && !isLanguageSubject;
   
+  // Gleiche Regel wie beim Prüfen, sonst färbt sich eine richtige Antwort rot
+  const stimmt = (index: number) =>
+    antwortZaehlt(vergleicheAntwort(answers[index] || '', String(correctAnswers[index] ?? ''), subject, `${text}\n${task}`));
+
   // If no blanks found anywhere, show a simple text input fallback
   const hasBlanks = parts.length > 1;
 
@@ -2059,8 +2092,8 @@ const FillBlankRenderer: React.FC<{
   const renderGap = (index: number) => {
     const value = answers[index] || '';
     const isActive = activeGapIndex === index;
-    const isCorrect = hasAnswered && value.toLowerCase().trim() === correctAnswers[index]?.toLowerCase().trim();
-    const isWrong = hasAnswered && value && value.toLowerCase().trim() !== correctAnswers[index]?.toLowerCase().trim();
+    const isCorrect = hasAnswered && stimmt(index);
+    const isWrong = hasAnswered && value && !stimmt(index);
 
     // For language subjects or when no options: show input field
     if (isLanguageSubject || !hasOptions) {
@@ -2077,6 +2110,8 @@ const FillBlankRenderer: React.FC<{
             isWrong && "border-destructive bg-destructive/10"
           )}
           placeholder="..."
+          aria-label={`Lücke ${index + 1}`}
+          {...OHNE_KORREKTUR}
         />
       );
     }
@@ -2135,11 +2170,11 @@ const FillBlankRenderer: React.FC<{
                 className={cn(
                   "text-lg h-14",
                   hasAnswered && "disabled:opacity-100",
-                  hasAnswered && answers[0]?.toLowerCase().trim() === correctAnswers[0]?.toLowerCase().trim() && "border-2 border-gruen-hell",
-                  hasAnswered && answers[0]?.toLowerCase().trim() !== correctAnswers[0]?.toLowerCase().trim() && "border-rotstift/70 line-through decoration-rotstift"
+                  hasAnswered && stimmt(0) && "border-2 border-gruen-hell",
+                  hasAnswered && !stimmt(0) && "border-rotstift/70 line-through decoration-rotstift"
                 )}
                 placeholder="Deine Antwort..."
-                autoComplete="off"
+                {...OHNE_KORREKTUR}
               />
             ) : null}
           </>
@@ -2181,9 +2216,7 @@ const FillBlankRenderer: React.FC<{
       )}
 
       {/* Show correct answers after answering */}
-      {hasAnswered && correctAnswers.some((correct, i) => 
-        answers[i]?.toLowerCase().trim() !== correct?.toLowerCase().trim()
-      ) && (
+      {hasAnswered && correctAnswers.some((_, i) => !stimmt(i)) && (
         <div className="frage-text text-sm text-muted-foreground mt-2 p-3 bg-muted/50 rounded-lg">
           <strong>Richtige Lösung:</strong> {correctAnswers.join(', ')}
         </div>
@@ -2278,7 +2311,8 @@ function getSubjectName(subject: string): string {
     'physics': 'Physik',
     'biology': 'Biologie',
     'chemistry': 'Chemie',
-    'latin': 'Latein'
+    'latin': 'Latein',
+    'french': 'Französisch'
   };
   return map[subject] || subject;
 }
@@ -2293,7 +2327,8 @@ function getSubjectEmoji(subject: string): string {
     'physics': '⚡',
     'biology': '🌱',
     'chemistry': '🧪',
-    'latin': '🏺'
+    'latin': '🏺',
+    'french': '🥐'
   };
   return map[subject] || '📖';
 }

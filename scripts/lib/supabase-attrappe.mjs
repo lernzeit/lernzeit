@@ -57,7 +57,7 @@ export function beispieldaten() {
       { child_id: KIND, seite: 3, faltung: 'becher', bunt: true, bonus_minuten: 5, fertig_am: '2026-10-05T15:00:00Z' },
     ],
     kind_freigeschaltet: [{ child_id: KIND, art: 'avatar', ding: 'lion', created_at: '2026-10-01T15:00:00Z' }],
-    child_subject_visibility: ['math', 'german', 'english', 'science', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin'].map((fach) => ({
+    child_subject_visibility: ['math', 'german', 'english', 'science', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin', 'french'].map((fach) => ({
       id: `v-${fach}`, parent_id: ELTERN, child_id: KIND, subject: fach,
       is_visible: ['math', 'german', 'english', 'science'].includes(fach), is_priority: fach === 'math',
     })),
@@ -83,7 +83,7 @@ export function beispieldaten() {
       id: '44444444-4444-4444-8444-444444444444', child_id: KIND, parent_id: ELTERN,
       math_seconds_per_task: 30, german_seconds_per_task: 30, english_seconds_per_task: 30, science_seconds_per_task: 30,
       geography_seconds_per_task: 30, history_seconds_per_task: 30, physics_seconds_per_task: 30, biology_seconds_per_task: 30,
-      chemistry_seconds_per_task: 30, latin_seconds_per_task: 30,
+      chemistry_seconds_per_task: 30, latin_seconds_per_task: 30, french_seconds_per_task: 30,
       weekday_max_minutes: 30, weekend_max_minutes: 60, screen_time_base_minutes: 0, screen_time_managed: false,
       screen_time_auto_release: false, screen_time_unlock_mode: 'manual', created_at: '2026-09-02T10:00:00Z', updated_at: '2026-09-02T10:00:00Z',
     }],

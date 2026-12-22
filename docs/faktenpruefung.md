@@ -191,7 +191,7 @@ Aus `SUBJECT_GRADE_CONSTRAINTS` im Fragen-Generator:
 | Mathematik, Deutsch | 1 |
 | Sachkunde | 1–4 |
 | Englisch | 3 |
-| Erdkunde, Geschichte, Physik, Biologie, Latein | 5 |
+| Erdkunde, Geschichte, Physik, Biologie, Latein, Französisch | 5 |
 | Chemie | 7 |
 
 Das ist inhaltlich richtig — Chemie in Klasse 3 wäre unsinnig. „Alle Fächer"

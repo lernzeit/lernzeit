@@ -28,7 +28,7 @@ export type Question =
 export interface BaseQuestion {
   id: number;
   question: string;
-  type: 'math' | 'german' | 'english' | 'geography' | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin';
+  type: 'math' | 'german' | 'english' | 'geography' | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin' | 'french';
   explanation?: string;
   templateId?: string; // Optional template ID for tracking
 }

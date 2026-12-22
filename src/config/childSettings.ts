@@ -27,7 +27,7 @@ export const DEFAULT_WEEKEND_MAX_MINUTES = 60;
 /** Die Faecher, fuer die es eine eigene Sekundenzahl gibt. */
 export const SECONDS_PER_TASK_KEYS = [
   'math', 'german', 'science', 'english', 'geography',
-  'history', 'physics', 'biology', 'chemistry', 'latin',
+  'history', 'physics', 'biology', 'chemistry', 'latin', 'french',
 ] as const;
 
 export interface DailyLimits {

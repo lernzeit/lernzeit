@@ -13,6 +13,7 @@ export interface ChildSettings {
   biology_seconds_per_task: number;
   chemistry_seconds_per_task: number;
   latin_seconds_per_task: number;
+  french_seconds_per_task: number;
   weekday_max_minutes: number;
   weekend_max_minutes: number;
 }
@@ -37,6 +38,7 @@ export function useChildSettings(childId: string) {
         biology_seconds_per_task: 30,
         chemistry_seconds_per_task: 30,
         latin_seconds_per_task: 30,
+        french_seconds_per_task: 30,
         weekday_max_minutes: 30,
         weekend_max_minutes: 60,
       });
@@ -95,6 +97,7 @@ export function useChildSettings(childId: string) {
         biology_seconds_per_task: 30,
         chemistry_seconds_per_task: 30,
         latin_seconds_per_task: 30,
+        french_seconds_per_task: 30,
         weekday_max_minutes: 30,
         weekend_max_minutes: 60,
       };
@@ -116,6 +119,7 @@ export function useChildSettings(childId: string) {
         biology_seconds_per_task: 30,
         chemistry_seconds_per_task: 30,
         latin_seconds_per_task: 30,
+        french_seconds_per_task: 30,
         weekday_max_minutes: 30,
         weekend_max_minutes: 60,
       };

@@ -133,6 +133,8 @@ export function useAchievementTracker(userId?: string) {
       'chemistry': 'chemistry',
       'latein': 'latin',
       'latin': 'latin',
+      'französisch': 'french',
+      'french': 'french',
     };
     return subjectMap[subject.toLowerCase()] || 'general';
   };

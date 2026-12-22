@@ -52,7 +52,7 @@ const minimum = {};
 for (const [, fach, min] of block.matchAll(/(\w+):\s*\{\s*min:\s*(\d+)/g)) minimum[fach] = Number(min);
 pruefe(8, 'Fach ab Klasse', minimum, {
   math: 1, german: 1, science: 1, english: 3, geography: 5,
-  history: 5, physics: 5, biology: 5, chemistry: 7, latin: 5,
+  history: 5, physics: 5, biology: 5, chemistry: 7, latin: 5, french: 5,
 });
 
 // Zeile 1 — Testphase. Kommuniziert wird "4 Wochen", bewusst gerundet. Die

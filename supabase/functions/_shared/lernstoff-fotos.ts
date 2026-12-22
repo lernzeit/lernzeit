@@ -48,11 +48,11 @@ REGELN
 3. Lies Handschrift sorgfältig. Was du nicht sicher lesen kannst, lässt du weg, statt zu raten.
 4. Halte dich an das, was auf den Fotos steht. Ergänze nichts, was nicht dort steht.
 5. Beispielaufgaben gibst du so wieder, wie sie auf dem Foto stehen (mit Lösung, falls sichtbar und lesbar), höchstens 10.
-6. Vokabeln nur bei Sprachen, im Format "Fremdwort – Deutsch", höchstens 30.
+6. Vokabeln nur bei Sprachen, im Format "Fremdwort – Deutsch", höchstens 30. Französische Wörter mit allen Akzenten und Sonderzeichen (é è ê à ç œ …), bei Nomen mit Artikel.
 
 Antworte AUSSCHLIESSLICH mit JSON in dieser Form:
 {"lesbar": true, "fach": "math", "thema": "kurzes Oberthema", "zusammenfassung": "2–4 Sätze, worum es geht", "themen": ["…"], "begriffe": ["Fachbegriff: kurze Erklärung"], "beispielaufgaben": ["…"], "vokabeln": ["…"]}
-"fach" ist einer dieser Schlüssel: math, german, english, latin, science (Sachkunde), geography, history, physics, biology, chemistry – oder "" wenn unklar.
+"fach" ist einer dieser Schlüssel: math, german, english, french (Französisch), latin, science (Sachkunde), geography, history, physics, biology, chemistry – oder "" wenn unklar.
 Ist auf den Fotos kein Unterrichtsstoff erkennbar, setze "lesbar": false und lass die Listen leer.`;
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");

@@ -89,6 +89,7 @@ export const SLOTS: Slot[] = [
   { grade: 6, subject: 'biology', type: 'MULTIPLE_CHOICE', difficulty: 'medium', category: 'calculation' },
   { grade: 7, subject: 'english', type: 'MULTIPLE_CHOICE', difficulty: 'medium', category: 'calculation' },
   { grade: 7, subject: 'physics', type: 'FREETEXT', difficulty: 'medium', category: 'calculation' },
+  { grade: 8, subject: 'french', type: 'FILL_BLANK', difficulty: 'medium', category: 'calculation' },
   { grade: 7, subject: 'latin', type: 'FILL_BLANK', difficulty: 'medium', category: 'calculation' },
   { grade: 8, subject: 'math', type: 'FILL_BLANK', difficulty: 'hard', category: 'calculation' },
   { grade: 8, subject: 'chemistry', type: 'MATCH', difficulty: 'medium', category: 'theory' },

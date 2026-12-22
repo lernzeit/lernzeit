@@ -254,6 +254,7 @@ function getSubjectGerman(subject: string): string {
     'math': 'Mathematik',
     'german': 'Deutsch',
     'english': 'Englisch',
+    'french': 'Französisch',
     'geography': 'Geographie',
     'history': 'Geschichte',
     'physics': 'Physik',

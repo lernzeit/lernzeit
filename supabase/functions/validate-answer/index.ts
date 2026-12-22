@@ -25,6 +25,7 @@ import { callAI } from "../_shared/ai-client.ts";
 import {
   buildCheckPrompt,
   deterministicAnswerCheck,
+  franzoesischAnswerCheck,
   parseCheck,
   type AnswerCheck,
 } from "../_shared/answer-check.ts";
@@ -125,6 +126,10 @@ serve(async (req) => {
 
     // ── Stufe 1: nachrechnen ────────────────────────────────────────────────
     // Kostet nichts und ist dort, wo es greift, verlässlicher als jedes Modell.
+    const franzoesisch = franzoesischAnswerCheck(subject ? String(subject) : undefined, questionText, stated, given);
+    if (franzoesisch) {
+      return respond(franzoesisch, 'franzoesisch');
+    }
     const deterministic = deterministicAnswerCheck(questionText, stated, given);
     if (deterministic) {
       return respond(deterministic, 'math-validator');

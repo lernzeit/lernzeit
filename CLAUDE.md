@@ -180,6 +180,16 @@ Supabase-Secrets gelöscht werden.
 - Lernplan-Fragen: nur Inhalte des Plans (Thema, Tages-Schwerpunkte, Foto-Stoff), bis zu drei
   Versuche, nie eine Ersatzfrage aus dem Cache.
 
+## Französisch (Stand 22.12.2026)
+
+- Fach `french`, Klasse 5–10 wie Latein, standardmäßig sichtbar (Eltern blenden es in den Regeln aus). Erscheint in den Apps erst mit dem
+  nächsten Build. Neues Fach = alle Stellen mit `latin` suchen (App, Funktionen, `game_sessions`/`kind_hefte`-Checks, `*_seconds_per_task`, Enum).
+- Getippte Antworten: `franzoesisch.ts` (wortgleich in `src/lib/` und `_shared/`, `npm run test:edge` prüft das). ’=', œ=oe; nur Akzent
+  fehlt → richtig mit „Richtige Schreibweise“; ändert der Akzent Wort oder Form (a/à, parle/parlé) → falsch, „Hier kommt es auf den Akzent an“.
+  Dieselbe Regel in `validate-answer` vor der KI. Zeichentasten: `components/game/SonderzeichenLeiste.tsx`.
+- Stoff nach Lernjahren und Schreibregeln: `_shared/franzoesisch-prompt.ts` (Live und Vorproduktion). Aufgaben mit kaputten Zeichen (alle
+  Fächer) oder weggelassenen Akzenten (Französisch) werden verworfen. Handschrift `playpen-sans-notiz.woff2` enthält die Zeichen.
+
 ## Prompt-Regeln aus Feedback (Stand 01.11.2026)
 
 - `analyze-feedback` antwortet sofort und arbeitet im Hintergrund; Stand in `feedback_analyse_laeufe` (Admin-Panel „Regeln“

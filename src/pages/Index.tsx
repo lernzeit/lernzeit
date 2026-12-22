@@ -35,7 +35,7 @@ const LoadingFallback = () =>
   </div>;
 
 
-type Category = 'math' | 'german' | 'english' | 'science' | 'geography' | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin';
+type Category = 'math' | 'german' | 'english' | 'science' | 'geography' | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin' | 'french';
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -167,6 +167,7 @@ const Index = () => {
       case 'biology':return 'Biologie';
       case 'chemistry':return 'Chemie';
       case 'latin':return 'Latein';
+      case 'french':return 'Französisch';
       default:return 'Mathematik';
     }
   };
@@ -182,6 +183,7 @@ const Index = () => {
       case 'biology':return 'Biologie';
       case 'chemistry':return 'Chemie';
       case 'latin':return 'Latein';
+      case 'french':return 'Französisch';
       default:return 'Lernen';
     }
   };
@@ -197,6 +199,7 @@ const Index = () => {
       case 'biology':return '🌱';
       case 'chemistry':return '🧪';
       case 'latin':return '🏺';
+      case 'french':return '🥐';
       default:return '📖';
     }
   };

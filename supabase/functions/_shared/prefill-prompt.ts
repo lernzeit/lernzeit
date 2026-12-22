@@ -16,6 +16,8 @@ import {
   THEORY_SUBJECTS,
   type QuestionCategory,
 } from './question-prompt.ts';
+import { fehlenAkzente, hatZeichensalat } from './franzoesisch.ts';
+import { FRANZOESISCH_REGEL, franzoesischStoff } from './franzoesisch-prompt.ts';
 import { cleanHint, hatCodeReste, parseChoiceOptions } from './choice-options.ts';
 // ── Subject Domain Hints: all 10 subjects with open thematic categories ──
 // Instead of fixed skill lists, we provide broad domain hints.
@@ -130,6 +132,19 @@ export const SUBJECT_DOMAINS: Record<string, {
     minGrade: 7,
     maxGrade: 10,
   },
+  french: {
+    domains: [
+      'Wortschatz: Alltag, Schule, Familie, Essen, Reisen, Freizeit',
+      'Verben: Konjugation der Verben auf -er, -ir, -re und wichtige unregelmäßige Verben',
+      'Zeiten: Präsens, futur proche, passé composé, imparfait, futur simple (je nach Lernjahr)',
+      'Artikel, Begleiter & Adjektive: Geschlecht, Mehrzahl, Angleichung, Teilungsartikel',
+      'Satzbau: Verneinung, Fragen, Pronomen, Relativsätze',
+      'Landeskunde & Redewendungen: Frankreich, Frankophonie, Höflichkeit',
+    ],
+    ageHints: 'Zweite Fremdsprache, nach Lernjahren. Kl.5–6: 1. Lernjahr, nur Präsens. Kl.7: 1.–2. Lernjahr, futur proche, Beginn passé composé. Kl.8: passé composé mit être, Objektpronomen. Kl.9–10: imparfait, futur simple, conditionnel, si-Sätze, subjonctif.',
+    minGrade: 5,
+    maxGrade: 10,
+  },
   latin: {
     domains: [
       'Vokabular: Kernwortschatz, Wortfamilien, Fremdwortbedeutung',
@@ -168,6 +183,7 @@ export const TYPE_ROTATION: Record<string, string[]> = {
   physics:   ['MULTIPLE_CHOICE', 'FREETEXT', 'FILL_BLANK', 'MULTIPLE_CHOICE', 'FREETEXT'],
   biology:   ['MULTIPLE_CHOICE', 'MATCH', 'FILL_BLANK', 'FREETEXT', 'MULTIPLE_CHOICE', 'SORT'],
   chemistry: ['MULTIPLE_CHOICE', 'FILL_BLANK', 'MATCH', 'FREETEXT', 'MULTIPLE_CHOICE'],
+  french:    ['MULTIPLE_CHOICE', 'FILL_BLANK', 'FREETEXT', 'MATCH', 'MULTIPLE_CHOICE', 'FILL_BLANK', 'FREETEXT'],
   latin:     ['MULTIPLE_CHOICE', 'FILL_BLANK', 'MATCH', 'SORT', 'FREETEXT', 'MULTIPLE_CHOICE'],
   science:   ['MULTIPLE_CHOICE', 'MATCH', 'FILL_BLANK', 'FREETEXT', 'MULTIPLE_CHOICE'],
   default:   ['MULTIPLE_CHOICE', 'FREETEXT', 'SORT', 'MULTIPLE_CHOICE', 'MATCH', 'FREETEXT'],
@@ -191,7 +207,7 @@ export function getDifficulty(slotIndex: number): 'easy' | 'medium' | 'hard' {
 
 export function getSubjectGerman(subject: string): string {
   const map: Record<string, string> = {
-    math: 'Mathematik', german: 'Deutsch', english: 'Englisch',
+    math: 'Mathematik', german: 'Deutsch', english: 'Englisch', french: 'Französisch',
     geography: 'Geografie', history: 'Geschichte', physics: 'Physik',
     biology: 'Biologie', chemistry: 'Chemie', latin: 'Latein', science: 'Sachkunde',
   };
@@ -260,7 +276,7 @@ THEMENBEREICH – Wähle eigenständig ein konkretes, lehrplangerechtes Unterthe
 ${domainsHint}
 
 ALTERSHINWEIS: ${domainInfo.ageHints}
-
+${subject === 'french' ? `\nSTOFF: ${franzoesischStoff(grade)}\n\n${FRANZOESISCH_REGEL}\n` : ''}
 Wichtig: Das gewählte Unterthema muss exakt zur Klassenstufe ${grade} passen. Wähle ein möglichst abwechslungsreiches Thema, das nicht zu generisch ist.
 ${categoryNote}
 ${typeInstructions}
@@ -346,6 +362,13 @@ export function parseAndValidate(
   const questionText = (parsed.question_text as string)?.trim();
   if (!questionText || questionText.length < 8) {
     console.warn('question_text too short or missing');
+    return null;
+  }
+
+  // Kaputte Zeichen in jedem Fach, fehlende Akzente nur in Französisch
+  const alles = JSON.stringify([questionText, parsed.task, parsed.options, parsed.correct_answer, parsed.hint]);
+  if (hatZeichensalat(alles) || (subject === 'french' && fehlenAkzente(alles))) {
+    console.warn('Zeichen kaputt oder Akzente fehlen:', questionText);
     return null;
   }
 

@@ -21,7 +21,7 @@ import {
   Atom, 
   Leaf, 
   FlaskConical, 
-  Columns3,
+  Columns3, Croissant,
   TreePine,
   Save,
   Loader2,
@@ -79,6 +79,7 @@ interface ChildSettings {
   biology_seconds_per_task: number;
   chemistry_seconds_per_task: number;
   latin_seconds_per_task: number;
+  french_seconds_per_task: number;
 }
 
 interface SubjectVisibility {
@@ -107,6 +108,7 @@ const SUBJECTS = [
   { key: 'biology', name: 'Biologie', icon: Leaf },
   { key: 'chemistry', name: 'Chemie', icon: FlaskConical },
   { key: 'latin', name: 'Latein', icon: Columns3 },
+  { key: 'french', name: 'Französisch', icon: Croissant },
 ];
 
 const DEFAULT_SETTINGS: ChildSettings = {
@@ -124,6 +126,7 @@ const DEFAULT_SETTINGS: ChildSettings = {
   biology_seconds_per_task: DEFAULT_SECONDS_PER_TASK,
   chemistry_seconds_per_task: DEFAULT_SECONDS_PER_TASK,
   latin_seconds_per_task: DEFAULT_SECONDS_PER_TASK,
+  french_seconds_per_task: DEFAULT_SECONDS_PER_TASK,
 };
 
 export function ChildSettingsEditor({ childId, childName, parentId, currentGrade, kindPlattform = null, onSettingsChanged }: ChildSettingsEditorProps) {
@@ -198,6 +201,7 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
           biology_seconds_per_task: settingsData.biology_seconds_per_task,
           chemistry_seconds_per_task: settingsData.chemistry_seconds_per_task,
           latin_seconds_per_task: settingsData.latin_seconds_per_task,
+          french_seconds_per_task: settingsData.french_seconds_per_task,
         });
       }
 

@@ -76,6 +76,7 @@ const ALL_SUBJECTS = [
   { key: 'biology', name: 'Biologie' },
   { key: 'chemistry', name: 'Chemie' },
   { key: 'latin', name: 'Latein' },
+  { key: 'french', name: 'Französisch' },
 ];
 
 export function LearningPlanGenerator({ userId, linkedChildren, fixedChildId }: Props) {

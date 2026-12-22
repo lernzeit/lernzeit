@@ -17,6 +17,7 @@ export const CATEGORY_MAP = {
   'Biologie': 'biology',
   'Chemie': 'chemistry',
   'Latein': 'latin',
+  'Französisch': 'french',
   
   // Also handle lowercase variants
   'mathematik': 'math',
@@ -29,6 +30,7 @@ export const CATEGORY_MAP = {
   'biologie': 'biology',
   'chemie': 'chemistry',
   'latein': 'latin',
+  'französisch': 'french',
   
   // Also handle variants with additional words
   'math': 'math',
@@ -40,7 +42,8 @@ export const CATEGORY_MAP = {
   'physics': 'physics',
   'biology': 'biology',
   'chemistry': 'chemistry',
-  'latin': 'latin'
+  'latin': 'latin',
+  'french': 'french'
 } as const;
 
 /**
@@ -68,6 +71,7 @@ export function toGermanCategory(englishCategory: string): string {
     case 'biology': return 'Biologie';
     case 'chemistry': return 'Chemie';
     case 'latin': return 'Latein';
+    case 'french': return 'Französisch';
     default: return englishCategory;
   }
 }
@@ -87,6 +91,7 @@ export const SUBJECT_GRADE_CONSTRAINTS: Record<string, { minGrade: number; maxGr
   biology:   { minGrade: 5, maxGrade: 10 },
   chemistry: { minGrade: 7, maxGrade: 10 },
   latin:     { minGrade: 5, maxGrade: 10 },
+  french:    { minGrade: 5, maxGrade: 10 },   // meist zweite Fremdsprache
 };
 
 /**

@@ -7,13 +7,14 @@
 
 export type FachId =
   | 'math' | 'german' | 'english' | 'science' | 'geography'
-  | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin';
+  | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin' | 'french';
 
 export const FAECHER: { id: FachId; name: string; kurz: string }[] = [
   { id: 'math', name: 'Mathematik', kurz: 'Mathe' },
   { id: 'german', name: 'Deutsch', kurz: 'Deutsch' },
   { id: 'science', name: 'Sachkunde', kurz: 'Sachkunde' },
   { id: 'english', name: 'Englisch', kurz: 'Englisch' },
+  { id: 'french', name: 'Französisch', kurz: 'Französisch' },
   { id: 'geography', name: 'Geographie', kurz: 'Erdkunde' },
   { id: 'history', name: 'Geschichte', kurz: 'Geschichte' },
   { id: 'physics', name: 'Physik', kurz: 'Physik' },
@@ -40,7 +41,7 @@ export const HEFTFARBEN: { id: string; name: string; farbe: string }[] = [
 /** Ausgangsfarbe je Fach, bis das Kind selbst waehlt. */
 export const STANDARD_FARBE: Record<FachId, string> = {
   math: 'blau', german: 'rot', science: 'gruen', english: 'gelb', geography: 'tuerkis',
-  history: 'braun', physics: 'lila', biology: 'gruen', chemistry: 'orange', latin: 'grau',
+  history: 'braun', physics: 'lila', biology: 'gruen', chemistry: 'orange', latin: 'grau', french: 'pink',
 };
 
 export const farbeVon = (id: string | undefined, fach: FachId): string =>

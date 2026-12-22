@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSeitenanfang } from '@/hooks/useTastatur';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Languages, GraduationCap, ArrowLeft, Globe, Clock, Atom, Leaf, FlaskConical, Columns3, TreePine } from 'lucide-react';
+import { BookOpen, Languages, GraduationCap, ArrowLeft, Globe, Clock, Atom, Leaf, FlaskConical, Columns3, Croissant, TreePine } from 'lucide-react';
 import { useChildSettings } from '@/hooks/useChildSettings';
 import { useAuth } from '@/hooks/useAuth';
 import { useAgeGroup } from '@/hooks/useAgeGroup';
@@ -10,7 +10,7 @@ import { HeftRegal, HefteGestalten } from '@/components/child/Hefte';
 import { LernplanListe, useLernplaene } from '@/components/child/Lernplaene';
 import { de } from 'date-fns/locale';
 
-type SubjectId = 'math' | 'german' | 'english' | 'science' | 'geography' | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin';
+type SubjectId = 'math' | 'german' | 'english' | 'science' | 'geography' | 'history' | 'physics' | 'biology' | 'chemistry' | 'latin' | 'french';
 
 interface CategorySelectorProps {
   grade: number;
@@ -29,6 +29,7 @@ const categories: { id: SubjectId; name: string; shortName: string; icon: any; c
   { id: 'biology',   name: 'Biologie',    shortName: 'Bio',        icon: Leaf,          color: 'bg-emerald-500', emoji: '🌱' },
   { id: 'chemistry', name: 'Chemie',      shortName: 'Chemie',     icon: FlaskConical,  color: 'bg-orange-500',  emoji: '🧪' },
   { id: 'latin',     name: 'Latein',      shortName: 'Latein',     icon: Columns3,      color: 'bg-rose-500',    emoji: '🏺' },
+  { id: 'french',    name: 'Französisch', shortName: 'Französisch', icon: Croissant,    color: 'bg-pink-500',    emoji: '🥐' },
 ];
 
 export function CategorySelector({ grade, onCategorySelect, onBack }: CategorySelectorProps) {
@@ -54,6 +55,7 @@ export function CategorySelector({ grade, onCategorySelect, onBack }: CategorySe
       case 'biology': return settings.biology_seconds_per_task;
       case 'chemistry': return settings.chemistry_seconds_per_task;
       case 'latin': return settings.latin_seconds_per_task;
+      case 'french': return settings.french_seconds_per_task;
       default: return 30;
     }
   };

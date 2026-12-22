@@ -68,7 +68,8 @@ const SUBJECT_DISPLAY_NAMES: Record<string, string> = {
   'physics': 'Physik',
   'biology': 'Biologie',
   'chemistry': 'Chemie',
-  'latin': 'Latein'
+  'latin': 'Latein',
+  'french': 'Französisch'
 };
 
 // Lernempfehlungen basierend auf Klassenstufe und Fach
@@ -111,6 +112,7 @@ function normalizeCategory(category: string): string {
     'biologie': 'biology',
     'chemie': 'chemistry',
     'latein': 'latin',
+    'französisch': 'french',
   };
   return mapping[lower] || lower;
 }

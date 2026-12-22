@@ -22,7 +22,7 @@ import {
   Atom,
   Leaf,
   FlaskConical,
-  Columns3,
+  Columns3, Croissant,
   Eye,
   EyeOff
 } from 'lucide-react';
@@ -47,6 +47,7 @@ interface ChildSettings {
   biology_seconds_per_task: number;
   chemistry_seconds_per_task: number;
   latin_seconds_per_task: number;
+  french_seconds_per_task: number;
 }
 
 interface VisibleSubjects {
@@ -69,6 +70,7 @@ const subjects = [
   { key: 'biology', name: 'Biologie', icon: Leaf },
   { key: 'chemistry', name: 'Chemie', icon: FlaskConical },
   { key: 'latin', name: 'Latein', icon: Columns3 },
+  { key: 'french', name: 'Französisch', icon: Croissant },
 ];
 
 export function ChildManagement({ linkedChildren, parentId, onChildUpdate }: ChildManagementProps) {
@@ -133,6 +135,7 @@ export function ChildManagement({ linkedChildren, parentId, onChildUpdate }: Chi
           biology_seconds_per_task: 0,
           chemistry_seconds_per_task: 0,
           latin_seconds_per_task: 0,
+          french_seconds_per_task: 0,
         };
         setChildSettings(defaultSettings);
       }
@@ -202,6 +205,7 @@ export function ChildManagement({ linkedChildren, parentId, onChildUpdate }: Chi
         biology_seconds_per_task: childSettings.biology_seconds_per_task,
         chemistry_seconds_per_task: childSettings.chemistry_seconds_per_task,
         latin_seconds_per_task: childSettings.latin_seconds_per_task,
+        french_seconds_per_task: childSettings.french_seconds_per_task,
       };
 
       let result;

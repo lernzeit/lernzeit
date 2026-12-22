@@ -23,7 +23,7 @@ export const MIN_GRUPPE = 3;
 /** Automatischer Lauf nur, wenn genug neues Feedback da ist. */
 export const MIN_FEEDBACK_FUER_LAUF = 10;
 
-export const FAECHER = ['math', 'german', 'english', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin'];
+export const FAECHER = ['math', 'german', 'english', 'french', 'geography', 'history', 'physics', 'biology', 'chemistry', 'latin'];
 
 const FACH_MAP: Record<string, string> = {
   mathematik: 'math', mathe: 'math', math: 'math',
@@ -34,6 +34,7 @@ const FACH_MAP: Record<string, string> = {
   physik: 'physics', physics: 'physics',
   biologie: 'biology', biology: 'biology',
   chemie: 'chemistry', chemistry: 'chemistry',
+  französisch: 'french', franzoesisch: 'french', french: 'french',
   latein: 'latin', latin: 'latin',
 };
 

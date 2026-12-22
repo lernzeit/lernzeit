@@ -117,7 +117,7 @@ function buildSystemPrompt(grade: number, subject: string, question: string, cor
   const age = ageMap[grade] || `${5 + grade}-${6 + grade}`;
 
   const subjectMap: Record<string, string> = {
-    math: 'Mathematik', german: 'Deutsch', english: 'Englisch',
+    math: 'Mathematik', german: 'Deutsch', english: 'Englisch', french: 'Französisch',
     geography: 'Geographie', history: 'Geschichte', physics: 'Physik',
     biology: 'Biologie', chemistry: 'Chemie', latin: 'Latein', science: 'Sachkunde'
   };

@@ -34,6 +34,8 @@ const geraete = await laden('src/lib/geraeteAnleitung.ts');
 const notfall = await laden('src/lib/notfallcode.ts');
 const handyzeit = await laden('src/lib/handyzeit.ts');
 const appVerlassen = await laden('src/lib/appVerlassen.ts');
+const antwort = await laden('src/lib/antwortVergleich.ts');
+const kategorien = await laden('src/lib/category.ts');
 const vorlesenText = await laden('src/lib/vorlesenText.ts');
 const sql = await readFile('supabase/migrations/20261011200000_klecksi_reise.sql', 'utf8');
 // Neuere Fassungen von avatar_preis und sticker_waehlen, Adventskalender
@@ -293,6 +295,18 @@ pruefe('Vorlesen: Aufgabe mit Antworten', vorlesenText.aufgabeZumVorlesen('Wie v
   const stuecke = vorlesenText.inStuecke(lang);
   pruefe('Vorlesen: Stücke höchstens 280 Zeichen, nichts geht verloren',
     [stuecke.every((s) => s.length <= 280), stuecke.join(' ').replace(/\s+/g, ' ') === lang.trim().replace(/\s+/g, ' ')], [true, true]);
+}
+
+{ // Französisch (Regeln im Einzelnen: npm run test:edge)
+  const v = antwort.vergleicheAntwort;
+  pruefe('Französisch: Akzente und Apostroph in getippten Antworten', [
+    v('l’ecole', "l'école", 'french'), v('parle', 'parlé', 'french', "Hier, j'ai ___ (parler)."),
+    v('u\u0308ber', 'Über', 'german'), v('uber', 'über', 'german'), v('cafe', 'café', 'english'),
+  ], ['akzent', 'akzent-falsch', 'gleich', 'anders', 'anders']);
+  pruefe('Französisch: als Fach eingetragen, ab Klasse 5', [
+    hefte.FAECHER.some((f) => f.id === 'french'), hefte.STANDARD_FARBE.french, kategorien.toEnglishCategory('Französisch'),
+    kategorien.isSubjectAvailableForGrade('french', 4), kategorien.isSubjectAvailableForGrade('french', 5),
+  ], [true, 'pink', 'french', false, true]);
 }
 
 if (fehler) { console.error(`${fehler} Fehler`); process.exit(1); }

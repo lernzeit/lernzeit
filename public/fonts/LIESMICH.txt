@@ -3,7 +3,8 @@ Schriften der Startseite (/start), selbst gehostet, SIL Open Font License 1.1:
 plus-jakarta-sans-latin-wght-normal.woff2  Plus Jakarta Sans, variabel 200–800 (Latin)
                                             aus @fontsource-variable/plus-jakarta-sans 5.3.0
 playpen-sans-notiz.woff2                    Playpen Sans, fest auf Strichstaerke 560, Teilmenge
-                                            (Grundbuchstaben, Umlaute, ß, „“ – …), nur Kerning,
+                                            (Grundbuchstaben, Umlaute, ß, „“ – …, seit 22.12.2026
+                                            französische Zeichen: é è ê ë à â ç î ï ô ù û ÿ œ æ « » ’), nur Kerning,
                                             aus @fontsource-variable/playpen-sans 5.3.0, erzeugt mit
                                             fontTools: instancer wght=560, pyftsubset --flavor=woff2
 

@@ -69,6 +69,7 @@ export function AchievementDisplay({ userId, variant = 'full' }: AchievementDisp
       case 'biology': return '🧬';
       case 'chemistry': return '🧪';
       case 'latin': return '🏛️';
+      case 'french': return '🥐';
       case 'general': return '🎯';
       default: return '🎯';
     }
@@ -85,6 +86,7 @@ export function AchievementDisplay({ userId, variant = 'full' }: AchievementDisp
       case 'biology': return 'Biologie';
       case 'chemistry': return 'Chemie';
       case 'latin': return 'Latein';
+      case 'french': return 'Französisch';
       case 'general': return 'Allgemein';
       default: return category;
     }

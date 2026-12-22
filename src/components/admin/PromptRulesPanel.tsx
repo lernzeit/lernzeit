@@ -52,6 +52,7 @@ const SUBJECT_OPTIONS = [
   { value: 'biology', label: 'Biologie' },
   { value: 'chemistry', label: 'Chemie' },
   { value: 'latin', label: 'Latein' },
+  { value: 'french', label: 'Französisch' },
 ];
 
 const GRADE_OPTIONS = [

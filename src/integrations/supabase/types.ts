@@ -622,6 +622,7 @@ export type Database = {
           german_seconds_per_task: number
           history_seconds_per_task: number
           id: string
+          french_seconds_per_task: number
           latin_seconds_per_task: number
           math_seconds_per_task: number
           parent_id: string
@@ -649,6 +650,7 @@ export type Database = {
           german_seconds_per_task?: number
           history_seconds_per_task?: number
           id?: string
+          french_seconds_per_task?: number
           latin_seconds_per_task?: number
           math_seconds_per_task?: number
           parent_id: string
@@ -676,6 +678,7 @@ export type Database = {
           german_seconds_per_task?: number
           history_seconds_per_task?: number
           id?: string
+          french_seconds_per_task?: number
           latin_seconds_per_task?: number
           math_seconds_per_task?: number
           parent_id?: string
@@ -3159,6 +3162,7 @@ export type Database = {
         | "biology"
         | "chemistry"
         | "latin"
+        | "french"
         | "general"
       achievement_type:
         | "questions_solved"
@@ -3338,6 +3342,7 @@ export const Constants = {
         "biology",
         "chemistry",
         "latin",
+        "french",
         "general",
       ],
       achievement_type: [

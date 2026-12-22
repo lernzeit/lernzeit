@@ -19,6 +19,7 @@
  */
 
 import { validateMath } from './math-validator.ts';
+import { vergleicheFranzoesisch } from './franzoesisch.ts';
 
 export type AnswerVerdict =
   /** Hinterlegte Antwort stimmt, das Kind lag falsch. */
@@ -40,7 +41,7 @@ export interface AnswerCheck {
   verifiedCorrectAnswer: string | null;
   reason: string;
   /** Woher das Urteil stammt — für die Auswertung in answer_verdicts. */
-  source: 'math-validator' | 'llm';
+  source: 'math-validator' | 'franzoesisch' | 'llm';
 }
 
 /** Verdicts, bei denen die Antwort des Kindes gutgeschrieben wird. */
@@ -129,6 +130,32 @@ export function deterministicAnswerCheck(
   };
 }
 
+const istFranzoesisch = (fach: string | undefined) => /^(french|franz(ö|oe)sisch)$/i.test(fach?.normalize('NFC') ?? '');
+
+/**
+ * Französisch: Unterscheiden sich Antwort und Lösung nur in Akzenten oder
+ * Schreibvarianten (’ statt ', oe statt œ), entscheidet die feste Regel aus
+ * `franzoesisch.ts` und nicht das Modell. Sonst null.
+ */
+export function franzoesischAnswerCheck(
+  subject: string | undefined,
+  question: string,
+  statedAnswer: string,
+  userAnswer: string,
+): AnswerCheck | null {
+  if (!istFranzoesisch(subject)) return null;
+  const vergleich = vergleicheFranzoesisch(userAnswer, statedAnswer, question);
+  if (vergleich === 'anders') return null;
+  const accepted = vergleich !== 'akzent-falsch';
+  return {
+    accepted,
+    verdict: accepted ? 'both_correct' : 'stated_correct',
+    verifiedCorrectAnswer: statedAnswer,
+    reason: accepted ? 'Richtig, nur die Schreibweise weicht ab.' : 'Hier ändert der Akzent die Bedeutung oder die Form.',
+    source: 'franzoesisch',
+  };
+}
+
 /**
  * Stufe 2 — Modellprüfung.
  *
@@ -163,7 +190,8 @@ SCHRITT 3 — Urteile:
 REGELN:
 - Tippfehler und Abkürzungen zählen als richtig ("Altlantik" = "Atlantik").
 - Gleichwertige Zahlendarstellungen zählen als richtig ("0,5" = "1/2").
-- Wähle "user_correct" nur, wenn du dir sicher bist. Im Zweifel "unclear".
+${istFranzoesisch(subject) ? `- Französisch: Fehlende Akzente allein zählen als richtig (ecole = école), außer Akzent, Endung oder Artikel ändern Bedeutung oder Form (a/à, ou/où, parle/parlé, le/la, parle/parles). Solche Fehler sind keine Tippfehler.
+` : ''}- Wähle "user_correct" nur, wenn du dir sicher bist. Im Zweifel "unclear".
 
 ANTWORTE AUSSCHLIESSLICH als JSON:
 {"verdict":"stated_correct"|"user_correct"|"both_correct"|"both_wrong"|"unclear","verifiedCorrectAnswer":"<die tatsächlich richtige Antwort>","reason":"<eine kurze Begründung>"}`;

@@ -27,6 +27,11 @@ Deno.test('Fach aus dem Thema: eindeutig und zur Klasse passend', () => {
   assertEquals(fachAusText('Mathe-Test über Bruchrechnung', 6), 'math');
   assertEquals(fachAusText('Deutscharbeit: Erörterung schreiben', 9), 'german');
   assertEquals(fachAusText('English test simple past', 6), 'english');
+  assertEquals(fachAusText('Französisch: Vokabeln Unité 2', 6), 'french');
+  assertEquals(fachAusText('passé composé mit être', 8), 'french');
+  assertEquals(fachAusText('Franzoesisch Test', 7), 'french');
+  assertEquals(fachAusText('Französische Revolution', 8), null); // Geschichte, die KI entscheidet
+  assertEquals(fachAusText('Französisch', 3), null); // erst ab Klasse 5
   assertEquals(fachAusText('HSU Probe Wasserkreislauf', 3), 'science');
   assertEquals(fachAusText('Arbeit am Mittwoch', 5), null); // unklar
   assertEquals(fachAusText('Vokabeltest Unit 3', 6), null); // Englisch oder Latein
