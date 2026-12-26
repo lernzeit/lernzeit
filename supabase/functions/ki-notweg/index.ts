@@ -103,7 +103,11 @@ Deno.serve(async (req) => {
   if (!apiKey) return json({ error: { message: 'PRIVATEMODE_API_KEY fehlt', type: 'ki_notweg' } }, 503);
   if (!Array.isArray(body?.messages) || body.messages.length === 0) return json({ error: { message: 'messages fehlt', type: 'ki_notweg' } }, 400);
 
-  const anfrage = { ...body, model: Deno.env.get('PRIVATEMODE_MODELL') || STANDARD_MODELL };
+  // `modell` nur zum Vergleichen von Hand; callAI schickt es nicht mit.
+  const { modell, ...rest } = body;
+  const anfrage = { ...rest, model: modell || Deno.env.get('PRIVATEMODE_MODELL') || STANDARD_MODELL };
+  // Nur gpt-oss kennt die mittlere Denkstufe.
+  if (anfrage.reasoning_effort === 'medium' && !anfrage.model.includes('gpt-oss')) anfrage.reasoning_effort = 'low';
   const signal = AbortSignal.timeout(HOECHSTENS_MS);
 
   try {
