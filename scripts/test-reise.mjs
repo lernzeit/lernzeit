@@ -37,6 +37,7 @@ const appVerlassen = await laden('src/lib/appVerlassen.ts');
 const antwort = await laden('src/lib/antwortVergleich.ts');
 const kategorien = await laden('src/lib/category.ts');
 const vorlesenText = await laden('src/lib/vorlesenText.ts');
+const kiStatus = await laden('src/lib/kiStatus.ts');
 const sql = await readFile('supabase/migrations/20261011200000_klecksi_reise.sql', 'utf8');
 // Neuere Fassungen von avatar_preis und sticker_waehlen, Adventskalender
 const sqlAdvent = await readFile('supabase/migrations/20261011230000_weihnachten_advent.sql', 'utf8');
@@ -307,6 +308,17 @@ pruefe('Vorlesen: Aufgabe mit Antworten', vorlesenText.aufgabeZumVorlesen('Wie v
     hefte.FAECHER.some((f) => f.id === 'french'), hefte.STANDARD_FARBE.french, kategorien.toEnglishCategory('Französisch'),
     kategorien.isSubjectAvailableForGrade('french', 4), kategorien.isSubjectAvailableForGrade('french', 5),
   ], [true, 'pink', 'french', false, true]);
+}
+
+{ // Admin: Zustand der KI-Anbieter aus echten Aufrufen
+  const auf = (success, status_code, latency_ms = 100) => ({ success, status_code, latency_ms, created_at: '2026-12-26T12:00:00Z' });
+  const s = (l) => { const { status, detail } = kiStatus.kiStand(l); return [status, detail]; };
+  pruefe('KI-Status: alles abgelehnt ist offline, mit Grund', s([auf(false, 402), auf(false, 402)]),
+    ['offline', '0 von 2 Aufrufen erfolgreich: Guthaben aufgebraucht (Fehler 402)']);
+  pruefe('KI-Status: gemischt, geklappt, keine Aufrufe', [s([auf(true, 200), auf(false, 500)]), s([auf(true, 200)]), s([])], [
+    ['error', '1 von 2 Aufrufen erfolgreich: Fehler 500'], ['online', 'Der letzte Aufruf hat geklappt'],
+    ['unbekannt', 'Keine Aufrufe in den letzten 30 Tagen']]);
+  pruefe('KI-Status: Antwortzeit nur aus geklappten Aufrufen', kiStatus.kiStand([auf(false, 402, 80), auf(true, 200, 900)]).responseTime, 900);
 }
 
 if (fehler) { console.error(`${fehler} Fehler`); process.exit(1); }

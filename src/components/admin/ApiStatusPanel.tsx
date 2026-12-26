@@ -3,14 +3,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, XCircle, AlertTriangle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { CheckCircle, XCircle, AlertTriangle, MinusCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { KI_ANBIETER, KI_AUFRUFE, KI_TAGE, kiStand, type KiAufruf } from '@/lib/kiStatus';
 
 interface ApiStatus {
   name: string;
-  status: 'online' | 'offline' | 'error';
+  status: 'online' | 'offline' | 'error' | 'unbekannt';
   responseTime?: number;
   lastChecked: Date;
+  /** Nur bei KI-Anbietern: was die letzten echten Aufrufe ergaben und wann der letzte war */
+  detail?: string;
+  letzterAufruf?: string;
   error?: string;
 }
 
@@ -26,29 +30,20 @@ export const ApiStatusPanel = () => {
     setIsChecking(true);
     const statuses: ApiStatus[] = [];
 
-    // Check Gemini API via ai-question-generator
-    try {
-      const startTime = Date.now();
-      const { error } = await supabase.functions.invoke('ai-question-generator', {
-        body: { grade: 1, subject: 'math', difficulty: 'easy', test: true }
-      });
-      const responseTime = Date.now() - startTime;
-
-      statuses.push({
-        name: 'Gemini API (KI-Fragen)',
-        status: error ? 'error' : 'online',
-        responseTime,
-        lastChecked: new Date(),
-        error: error?.message
-      });
-    } catch (err: any) {
-      statuses.push({
-        name: 'Gemini API (KI-Fragen)',
-        status: 'offline',
-        lastChecked: new Date(),
-        error: err.message
-      });
-    }
+    // KI-Anbieter: Ergebnis der letzten echten Aufrufe, kein eigener Testaufruf
+    const seit = new Date(Date.now() - KI_TAGE * 24 * 60 * 60 * 1000).toISOString();
+    statuses.push(...await Promise.all(KI_ANBIETER.map(async ({ id, name }): Promise<ApiStatus> => {
+      const { data, error } = await supabase
+        .from('ai_model_metrics')
+        .select('success, status_code, latency_ms, created_at')
+        .eq('provider', id)
+        .gte('created_at', seit)
+        .order('created_at', { ascending: false })
+        .limit(KI_AUFRUFE);
+      if (error) return { name, status: 'unbekannt', lastChecked: new Date(), detail: 'Messwerte nicht abrufbar' };
+      const stand = kiStand((data ?? []) as KiAufruf[]);
+      return { name, lastChecked: new Date(), ...stand };
+    })));
 
     // Check Supabase Database via ai_question_cache
     try {
@@ -112,6 +107,8 @@ export const ApiStatusPanel = () => {
         return <AlertTriangle className="w-5 h-5 text-yellow-600" />;
       case 'offline':
         return <XCircle className="w-5 h-5 text-red-600" />;
+      case 'unbekannt':
+        return <MinusCircle className="w-5 h-5 text-muted-foreground" />;
     }
   };
 
@@ -123,10 +120,12 @@ export const ApiStatusPanel = () => {
         return <Badge className="bg-yellow-100 text-yellow-800">Warnung</Badge>;
       case 'offline':
         return <Badge variant="destructive">Offline</Badge>;
+      case 'unbekannt':
+        return <Badge variant="secondary">Unbekannt</Badge>;
     }
   };
 
-  const allOnline = apiStatuses.every(api => api.status === 'online');
+  const allOnline = apiStatuses.every(api => api.status === 'online' || api.status === 'unbekannt');
 
   return (
     <Card>
@@ -156,9 +155,14 @@ export const ApiStatusPanel = () => {
               <div className="flex-1 min-w-0">
                 <div className="font-medium text-sm sm:text-base truncate">{api.name}</div>
                 <div className="text-xs sm:text-sm text-muted-foreground break-words">
-                  Geprüft: {api.lastChecked.toLocaleTimeString('de-DE')}
-                  {api.responseTime && api.status === 'online' && ` • ${api.responseTime}ms`}
+                  {api.letzterAufruf
+                    ? `Letzter Aufruf: ${new Date(api.letzterAufruf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`
+                    : `Geprüft: ${api.lastChecked.toLocaleTimeString('de-DE')}`}
+                  {api.responseTime !== undefined && api.status === 'online' && ` • ${api.responseTime}ms`}
                 </div>
+                {api.detail && (
+                  <div className={`text-xs mt-1 break-words ${api.status === 'offline' ? 'text-red-600' : 'text-muted-foreground'}`}>{api.detail}</div>
+                )}
                 {api.error && (
                   <div className="text-xs text-red-600 mt-1 break-words">{api.error}</div>
                 )}
@@ -174,7 +178,7 @@ export const ApiStatusPanel = () => {
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription className="text-xs sm:text-sm">
-              Einige APIs sind nicht verfügbar. Überprüfe die Konfiguration und Edge Function Logs.
+              Nicht alles läuft. Der Grund steht beim jeweiligen Eintrag.
             </AlertDescription>
           </Alert>
         )}

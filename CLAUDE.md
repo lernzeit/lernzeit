@@ -196,6 +196,16 @@ Supabase-Secrets gelöscht werden.
   `ki-notweg/vendor/` (LIESMICH dort), WASM zur Laufzeit aus dem Bucket `ki-notweg`, sonst npm, mit Prüfsumme.
 - Probe: Service-Rolle mit `{"probe":true}` (Ladezeiten, Prüfung des Servers, Modelle des Schlüssels).
 
+## KI-Anbieter: Status und Guthaben (Stand 26.12.2026)
+
+- Google lehnt Gemini direkt seit 06.11.2026 mit 402 ab; Fragen, Erklärungen, Prüfung übernimmt OpenRouter, die KI-Stimme
+  (`vorlesen`, nur Gemini) hat keinen Ersatz → Gerätestimme.
+- `ApiStatusPanel` zeigt je Anbieter die letzten 10 echten Aufrufe aus `ai_model_metrics` (`lib/kiStatus.ts`, Test in `npm run test:reise`),
+  nicht mehr „Schlüssel vorhanden“.
+- Funktion `ki-guthaben` (nur Admins, nur lesend, auch für das LernZeit-Cockpit): Betrag nur, wenn der Anbieter ihn liefert, sonst
+  null + Hinweis, nie schätzen. OpenRouter `GET /api/v1/credits` mit `OPENROUTER_MANAGEMENT_KEY`, sonst `OPENROUTER_API_KEY`;
+  für Gemini und Privatemode ist keine Abfrage bekannt.
+
 ## Französisch (Stand 22.12.2026)
 
 - Fach `french`, Klasse 5–10 wie Latein, standardmäßig sichtbar (Eltern blenden es in den Regeln aus). Erscheint in den Apps erst mit dem

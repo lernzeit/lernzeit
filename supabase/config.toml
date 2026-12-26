@@ -107,3 +107,7 @@ project_id = "fsmgynpdfxkaiiuguqyr"
   # Letzter Ausweg der KI (Privatemode), nur von anderen Funktionen: prüft die Service-Rolle selbst
   [functions.ki-notweg]
     verify_jwt = false
+
+  # Guthaben je KI-Anbieter, nur für Admins: prüft Anmeldung und Rolle selbst
+  [functions.ki-guthaben]
+    verify_jwt = false
