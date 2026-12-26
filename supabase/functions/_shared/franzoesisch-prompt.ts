@@ -23,4 +23,5 @@ export const FRANZOESISCH_REGEL = `FRANZÖSISCH – VERBINDLICH:
 - Nomen, deren Geschlecht sonst unklar wäre, mit Artikel abfragen („das Haus“ → la maison) und die Frage so stellen, dass klar ist, ob der Artikel zur Antwort gehört.
 - Genau eine Lösung: Bei Lücken Person und Zeit eindeutig machen, Grundform des Verbs in Klammern, bei Vergangenheit ein Signalwort (hier, …). Kein Satz, in dem auch ein anderes Wort oder eine andere Zeit passt.
 - Auswahlantworten nie nur durch einen Akzent unterscheiden, außer die Aufgabe fragt genau danach.
+- Lücke mit jeder Antwort laut lesen: Kein Wort doppelt (falsch: „nous ___“ mit Option „nous nous préparons“ – entweder steht das Subjekt im Satz oder in der Option) und Elision vor der Lücke beachten (qu'il ___, nicht „que ___“ mit Option „il aille“).
 - Sortieraufgaben: Wörter EINES französischen Satzes mit nur einer möglichen Reihenfolge.`;
