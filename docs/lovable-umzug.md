@@ -1,6 +1,6 @@
 # Umzug der Website: Lovable → IONOS Deploy Now
 
-Stand: 26.12.2026. Vorbereitet, noch nicht umgestellt. An Lovable hängt nur noch die Auslieferung
+Stand: 26.12.2026. IONOS Deploy Now vom Betreiber bestätigt, vorbereitet, noch nicht umgestellt. An Lovable hängt nur noch die Auslieferung
 von `lernzeit.app` und `www` (Datenbank, Anmeldung, KI, E-Mail und Push laufen ohne Lovable).
 
 ## Warum IONOS Deploy Now
@@ -34,6 +34,11 @@ Risiko für E-Mail), Netlify (US-Anbieter, Gratis-Tarif pausiert die Seite am Li
 | 6 | DNS umstellen (unten) | gemeinsam, nur nach ausdrücklichem Ja |
 | 7 | Nachprüfen: Hosting-Prüfung, DNS-Vergleich, Anmeldung (E-Mail, Google, Apple), Kasse, App-Links, Mail an und von info@ | Claude, Mail-Test Betreiber |
 | 8 | Aufräumen (unten), nach 1–2 Wochen Lovable kündigen | Claude, Kündigung Betreiber |
+
+Rechte der IONOS-App bei GitHub (laut docs.ionos.space): Schreiben auf Code, Workflows, Secrets und Verwaltung des Repos.
+Deshalb nur für `lernzeit/lernzeit` erlauben, nicht für alle Repos. Nach dem Anlegen prüfen, was IONOS eingecheckt hat
+(`.github/workflows/*-build.yaml`, `*-orchestration.yaml`, `deploy-to-ionos.yaml`, `.deploy-now/`): Eine dort erzeugte
+`.htaccess.template` darf unsere `.htaccess` nicht ersetzen. Neue Branches bekommen automatisch eine Staging-Adresse (1 enthalten).
 
 Auf der Vorschau-Adresse laufen Google-Anmeldung und Messung nicht: Beide sind auf `lernzeit.app` beschränkt. Das ist kein Fehler.
 
