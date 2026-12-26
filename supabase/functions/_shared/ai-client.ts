@@ -5,7 +5,9 @@
  *   - Per-use-case config (model, provider order, temperature, thinking level,
  *     max output tokens, provider routing) is loaded from `ai_model_config`
  *     (60s in-memory cache).
- *   - Provider chain: gemini_direct → openrouter.
+ *   - Provider chain: gemini_direct → openrouter. Antwortet keiner von beiden,
+ *     springt für wartende Nutzer Privatemode ein (Funktion `ki-notweg`, nur mit
+ *     Secret PRIVATEMODE_API_KEY; Regeln in ki-notweg.ts).
  *   - Each call is logged to `ai_model_metrics` incl. ttft_ms / total_latency_ms /
  *     resolved_provider / cache_hit / aborted (fire-and-forget).
  *   - Provider is skipped for 5 min after a 402 (credits exhausted) and
@@ -15,6 +17,7 @@
 import { resolveProviderModel, isModelAvailableOn, estimateCost, isGemini3, type ProviderId } from './model-catalog.ts';
 import { loadModelConfig, logMetric, type ThinkingLevel } from './model-config.ts';
 import { billedOutputTokens, StreamUsage, type Usage } from './ai-usage.ts';
+import { notwegAnfrage, notwegErlaubt, versuchZeit } from './ki-notweg.ts';
 
 const GEMINI_GATEWAY = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const OPENROUTER_GATEWAY = 'https://openrouter.ai/api/v1/chat/completions';
@@ -52,9 +55,12 @@ export interface AiRequestOptions {
   timeoutMs?: number;
 }
 
+/** Wer geantwortet hat: ein Anbieter der normalen Kette oder der Notweg. */
+export type AntwortAnbieter = ProviderId | 'privatemode';
+
 export interface AiCallResult {
   response: Response;
-  provider: ProviderId;
+  provider: AntwortAnbieter;
   model: string;
   /** Provider actually serving the request (e.g. OpenRouter upstream like "Groq"). */
   resolvedProvider: string;
@@ -337,13 +343,82 @@ async function tryProvider(
   return await doFetch();
 }
 
+const NOTWEG_MODELL = 'privatemode/gpt-oss-120b';
+const NOTWEG_TIMEOUT_MS = 30_000;
+
+/**
+ * Letzter Ausweg über die Funktion `ki-notweg`. Gibt null zurück, wenn auch das
+ * nicht klappt – dann gilt der Fehler der normalen Kette.
+ */
+async function rufeNotweg(options: AiRequestOptions, ctx: AttemptContext, signal?: AbortSignal): Promise<Response | null> {
+  const start = Date.now();
+  const metrik = (status: number | null, success: boolean, usage: Usage | null = null, error_type: string | null = null) => {
+    const p = usage?.prompt_tokens ?? null;
+    const c = billedOutputTokens(usage);
+    logMetric({
+      use_case: ctx.useCase, provider: 'privatemode', model: NOTWEG_MODELL, resolved_provider: 'privatemode',
+      thinking_level: ctx.thinkingLevel, cache_hit: false, aborted: signal?.aborted ?? false,
+      status_code: status, success, error_type,
+      latency_ms: Date.now() - start, total_latency_ms: Date.now() - start,
+      prompt_tokens: p, completion_tokens: c, total_tokens: usage?.total_tokens ?? null,
+      estimated_cost_usd: success ? estimateCost(NOTWEG_MODELL, p, c) : null,
+    });
+  };
+
+  const abbruch = new AbortController();
+  const zeit = setTimeout(() => abbruch.abort(), NOTWEG_TIMEOUT_MS);
+  const vonAussen = () => abbruch.abort();
+  signal?.addEventListener('abort', vonAussen, { once: true });
+  try {
+    console.warn(`🟣 Notweg Privatemode (use_case=${ctx.useCase})`);
+    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/ki-notweg`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${key}`, 'apikey': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(notwegAnfrage(options, ctx.thinkingLevel, ctx.maxOutputTokens)),
+      signal: abbruch.signal,
+    });
+    clearTimeout(zeit);
+    if (!response.ok) {
+      console.error(`🟣 Notweg fehlgeschlagen (${response.status}): ${(await response.text().catch(() => '')).slice(0, 300)}`);
+      metrik(response.status, false, null, `http_${response.status}`);
+      return null;
+    }
+    if (options.stream && response.body) {
+      const zaehler = new StreamUsage();
+      const strom = response.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+          try { zaehler.push(chunk); } catch { /* Zählung darf den Strom nie stören */ }
+          controller.enqueue(chunk);
+        },
+        flush() {
+          try { zaehler.end(); } catch { /* s.o. */ }
+          metrik(200, true, zaehler.usage);
+        },
+      }));
+      return new Response(strom, { status: 200, headers: response.headers });
+    }
+    response.clone().json().then((j) => metrik(200, true, j?.usage ?? null)).catch(() => metrik(200, true));
+    return response;
+  } catch (err) {
+    clearTimeout(zeit);
+    metrik(null, false, null, signal?.aborted ? 'client_abort' : (err as Error).name === 'AbortError' ? 'timeout' : 'network');
+    if (signal?.aborted) throw err;
+    console.error(`🟣 Notweg nicht erreichbar: ${(err as Error).message}`);
+    return null;
+  }
+}
+
 /**
  * Call AI with a configurable model + provider chain.
  *
  *   1. Build chain = [primary_model, ...fallback_models]
  *   2. For each model, walk provider_order (gemini_direct → openrouter)
  *   3. Per-attempt hard timeout (12s) — on timeout, move to next model/provider
- *   4. 429 from any attempt aborts the chain (rate-limit surfaced to caller)
+ *   4. 429 from any attempt aborts the chain (rate-limit surfaced to caller),
+ *      außer der Notweg ist möglich – dann geht es beim nächsten Anbieter weiter
+ *   5. Kein Erfolg (auch 429) und jemand wartet → Notweg Privatemode, spätestens
+ *      nach NOTWEG_NACH_MS
  */
 export async function callAI(
   options: AiRequestOptions,
@@ -392,9 +467,25 @@ export async function callAI(
   let lastStatus: number | undefined;
   let lastProvider: ProviderId = providerOrder[0];
 
+  const notweg = notwegErlaubt(useCase, options.messages, Deno.env.get('PRIVATEMODE_API_KEY'));
+  const beginn = Date.now();
+
+  kette:
   for (const model of modelChain) {
     for (const provider of providerOrder) {
-      const attempt = await tryProvider(provider, model, effectiveOptions, ctx, signal);
+      let versuch = effectiveOptions;
+      if (notweg) {
+        const zeit = versuchZeit(Date.now() - beginn, options.timeoutMs ?? PER_ATTEMPT_TIMEOUT_MS);
+        if (zeit === null) break kette;
+        versuch = { ...effectiveOptions, timeoutMs: zeit };
+      }
+      const attempt = await tryProvider(provider, model, versuch, ctx, signal);
+      if (notweg && attempt.shouldStop) {
+        lastResponse = attempt.response;
+        lastStatus = attempt.status;
+        lastProvider = provider;
+        continue; // mit Notweg im Rücken erst noch den anderen Anbieter fragen
+      }
       if ((attempt.ok || attempt.shouldStop) && attempt.response) {
         return { response: attempt.response, provider, model, resolvedProvider: attempt.resolvedProvider ?? provider };
       }
@@ -404,6 +495,11 @@ export async function callAI(
         lastProvider = provider;
       }
     }
+  }
+
+  if (notweg) {
+    const response = await rufeNotweg(effectiveOptions, ctx, signal);
+    if (response) return { response, provider: 'privatemode', model: NOTWEG_MODELL, resolvedProvider: 'privatemode' };
   }
 
   if (lastResponse) {

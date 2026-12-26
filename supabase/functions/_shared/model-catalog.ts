@@ -163,6 +163,20 @@ export const RECOMMENDED_MODELS: ModelInfo[] = [
     recommended_for: ['analyze_feedback'],
   },
 
+  // ── Notweg (Funktion ki-notweg), nicht in der normalen Kette waehlbar ──
+  {
+    // 0,43/1,70 EUR laut Preisliste (26.12.2026), hier in USD aufgerundet.
+    id: 'privatemode/gpt-oss-120b',
+    label: 'GPT-OSS 120B (Privatemode, Notweg)',
+    family: 'openai',
+    gemini_id: null,
+    openrouter_id: null,
+    input_price_per_1m: 0.52,
+    output_price_per_1m: 2.05,
+    supports_tools: true,
+    requires_default_temperature: false,
+    recommended_for: [],
+  },
 ];
 
 

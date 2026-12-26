@@ -103,3 +103,7 @@ project_id = "fsmgynpdfxkaiiuguqyr"
   # Knöpfe an Mitteilungen (Apple Watch): Schlüssel je Mitteilung statt Anmeldung
   [functions.mitteilung-antwort]
     verify_jwt = false
+
+  # Letzter Ausweg der KI (Privatemode), nur von anderen Funktionen: prüft die Service-Rolle selbst
+  [functions.ki-notweg]
+    verify_jwt = false

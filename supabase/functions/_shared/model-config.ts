@@ -74,7 +74,7 @@ export async function loadModelConfig(useCase: string): Promise<ModelConfig | nu
 
 export interface MetricEntry {
   use_case: string;
-  provider: ProviderId | 'deterministic';
+  provider: ProviderId | 'deterministic' | 'privatemode';
   model: string;
   status_code: number | null;
   success: boolean;
