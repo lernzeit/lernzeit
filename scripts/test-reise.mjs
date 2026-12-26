@@ -37,6 +37,7 @@ const appVerlassen = await laden('src/lib/appVerlassen.ts');
 const antwort = await laden('src/lib/antwortVergleich.ts');
 const kategorien = await laden('src/lib/category.ts');
 const vorlesenText = await laden('src/lib/vorlesenText.ts');
+const pruefung = await laden('src/lib/anmeldePruefung.ts');
 const kiStatus = await laden('src/lib/kiStatus.ts');
 const sql = await readFile('supabase/migrations/20261011200000_klecksi_reise.sql', 'utf8');
 // Neuere Fassungen von avatar_preis und sticker_waehlen, Adventskalender
@@ -308,6 +309,16 @@ pruefe('Vorlesen: Aufgabe mit Antworten', vorlesenText.aufgabeZumVorlesen('Wie v
     hefte.FAECHER.some((f) => f.id === 'french'), hefte.STANDARD_FARBE.french, kategorien.toEnglishCategory('Französisch'),
     kategorien.isSubjectAvailableForGrade('french', 4), kategorien.isSubjectAvailableForGrade('french', 5),
   ], [true, 'pink', 'french', false, true]);
+}
+
+{ // Anmeldung: viele Bausteine, eine Prüfung
+  let n = 0, uhr = 0, antwort = { error: null };
+  const p = pruefung.gemeinsamePruefung(async () => { n++; return antwort; }, 30_000, () => uhr);
+  await Promise.all([p('a'), p('a'), p('a')]); const gleichzeitig = n;
+  await p('b'); const andereSitzung = n;
+  uhr = 31_000; await p('b'); const spaeter = n;
+  antwort = { error: 'weg' }; await p('c'); await p('c');
+  pruefe('Anmeldung: gleichzeitig einmal, neu bei anderer Sitzung, nach 30 s und nach Fehler', [gleichzeitig, andereSitzung, spaeter, n], [1, 2, 3, 5]);
 }
 
 { // Admin: Zustand der KI-Anbieter aus echten Aufrufen

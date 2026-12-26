@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { toast } from 'sonner';
 import { triggerCelebrationConfetti } from '@/utils/confetti';
 
@@ -267,7 +268,7 @@ export function useScreenTimeRequests(role: 'child' | 'parent'): UseScreenTimeRe
 
     let cleanup: (() => void) | undefined;
 
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    nutzerPruefen().then(({ data: { user } }) => {
       if (!user) return;
 
       const filter =

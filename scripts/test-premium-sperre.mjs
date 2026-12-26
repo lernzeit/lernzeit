@@ -13,18 +13,19 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { ELTERN, beispieldaten, beantworte } from './lib/supabase-attrappe.mjs';
 
-const ADRESSE = 'http://lernzeit.app:4175';
+// Chromium erzwingt für .app HTTPS (HSTS); die Antworten kommen trotzdem von der lokalen Vorschau, siehe ctx.route unten
+const ADRESSE = 'https://lernzeit.app';
+const LOKAL = 'http://127.0.0.1:4175';
 const vorschau = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', '4175', '--strictPort'], { stdio: 'ignore' });
 const browser = await chromium.launch({
   ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
-  args: ['--host-resolver-rules=MAP lernzeit.app 127.0.0.1'],
 });
 let fehler = 0;
 const pruefe = (name, ok, info = '') => { console.log(`${ok ? 'OK  ' : 'FEHL'} ${name}${info ? ` — ${info}` : ''}`); if (!ok) fehler++; };
 
 try {
   for (let i = 0; ; i++) {
-    try { if ((await fetch('http://127.0.0.1:4175/start')).ok) break; } catch { /* noch nicht */ }
+    try { if ((await fetch(`${LOKAL}/start`)).ok) break; } catch { /* noch nicht */ }
     if (i > 40) throw new Error('Die Vorschau startet nicht. Ist die App gebaut (npm run build)?');
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -49,6 +50,11 @@ async function lauf(premium) {
     }).observe(document, { subtree: true, childList: true, characterData: true });
   }, [sitzung, ELTERN]);
   const ereignisse = [];
+  await ctx.route(`${ADRESSE}/**`, async (r) => {
+    const u = new URL(r.request().url());
+    const a = await fetch(`${LOKAL}${u.pathname}${u.search}`);
+    return r.fulfill({ status: a.status, contentType: a.headers.get('content-type') ?? undefined, body: Buffer.from(await a.arrayBuffer()) });
+  });
   await ctx.route(/supabase\.co/, async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname.endsWith('/analytics_events') && r.request().method() === 'POST') {

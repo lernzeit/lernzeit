@@ -15,6 +15,7 @@ import { AboKuendigen } from '@/components/parent/AboKuendigen';
 import { useFamilyLinking } from '@/hooks/useFamilyLinking';
 import { useChildDaySummary } from '@/hooks/useChildDaySummary';
 import { supabase } from '@/lib/supabase';
+import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { useToast } from '@/hooks/use-toast';
 import { useSubscription } from '@/hooks/useSubscription';
 import { usePremium } from '@/hooks/usePremium';
@@ -138,7 +139,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getUser().then(({ data }) => {
+    nutzerPruefen().then(({ data }) => {
       if (active) setUserEmail(data.user?.email ?? undefined);
     });
     return () => {

@@ -320,6 +320,8 @@ Supabase-Secrets gelöscht werden.
   `loading === false` als abgemeldet werten (31.10.2026: zahlende Eltern sahen beim Öffnen jeder Kinderseite kurz die
   Premium-Sperre, `useSubscription`; Test `npm run test:premium-sperre`). Onboarding-Karte Schritt 3 endet mit der ersten
   Anfrage ODER der ersten Runde des Kindes. Lernrunden stehen in `game_sessions`; `learning_sessions` ist seit 08/2025 leer.
+- Anmeldung prüfen immer über `nutzerPruefen()` (`lib/nutzerPruefen.ts`), nicht `supabase.auth.getUser()`: Unter HTTPS laufen diese
+  Anfragen nacheinander und halten alle Abfragen auf; rund 15 je Eltern-Seite führten bei langsamem Netz zu „Profil nicht verfügbar“ (26.12.2026).
 - Premium-Vorschau (`PremiumFeature`): verschwommen und gekappt; die Lernanalyse zeigt ohne Premium nur
   Beispielwerte (`BEISPIEL_*` in `ChildLearningAnalysis.tsx`), nie die echten Ergebnisse.
 - Freiminuten (22.10.2026): eigene Gruppe in den Regeln, gelten für alle (Standard 30); nur die Höhe ändern ist Premium.

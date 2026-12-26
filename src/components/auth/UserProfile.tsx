@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
+import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { isSessionRejected } from '@/hooks/useAuth';
 import { User, Settings, LogOut, Baby, Shield, Clock, Award, Trophy, Target, Star, Zap, BookOpen, Crown } from 'lucide-react';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -328,7 +329,7 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
       // network hiccup must not destroy the session.
       const timeoutMarker = Symbol('timeout');
       const authResult = await Promise.race([
-        supabase.auth.getUser(),
+        nutzerPruefen(),
         new Promise<typeof timeoutMarker>((resolve) => setTimeout(() => resolve(timeoutMarker), 5000)),
       ]);
 

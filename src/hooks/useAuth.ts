@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
+import { nutzerPruefen } from '@/lib/nutzerPruefen'
 import { Capacitor } from '@capacitor/core'
 import { getAuthBootstrapInfo } from '@/services/nativeStorageAdapter'
 import type { User } from '@supabase/supabase-js'
@@ -58,7 +59,7 @@ export function useAuth() {
         // rejection (401/403 or a known auth error code) signs the user out.
         const timeoutMarker = Symbol('timeout');
         const result = await Promise.race([
-          supabase.auth.getUser(),
+          nutzerPruefen(),
           new Promise<typeof timeoutMarker>((resolve) =>
             setTimeout(() => resolve(timeoutMarker), GET_USER_TIMEOUT_MS)
           ),
