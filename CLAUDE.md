@@ -29,6 +29,8 @@ Folgen daraus:
 - iOS dagegen entsteht bei jedem Build neu (`npx cap add ios`). Änderungen an
   `Info.plist`, Entitlements oder Projektdatei gehören deshalb in die Patch-
   Schritte von `codemagic.yaml`, nicht in den Ordner `ios/`.
+- Der iOS-Build nutzt seit 26.12.2026 `npm ci` (Versionen aus `package-lock.json`), nie `@latest`: Capacitor 9 brach den Build ab.
+  Neue Capacitor-Hauptversion = eigene Aufgabe (core, cli, ios, android und alle Plugins zusammen, danach Gerätetest).
 - Web-Änderungen erreichen die Apps erst mit einem neuen App-Build — die Apps
   enthalten den Web-Teil fest eingebaut.
 - Eine Edge Function, die nur per MCP eingespielt wurde und nicht in `main`

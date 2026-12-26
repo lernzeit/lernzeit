@@ -148,13 +148,12 @@ workflows:
       # Nicht wieder einbauen.
       - name: Install dependencies
         script: |
-          rm -rf node_modules package-lock.json
-          npm cache clean --force
-          npm install
-
-      - name: Update Capacitor
-        script: |
-          npm install @capacitor/ios@latest @capacitor/cli@latest
+          # Genau die geprueften Versionen aus package-lock.json. Bis 26.12.2026 wurde
+          # das Lockfile geloescht und Capacitor auf @latest gehoben: Mit Capacitor 9
+          # brach der Build ab (ERESOLVE, Plugins und core sind auf 8). Ein Wechsel auf
+          # eine neue Hauptversion gehoert ins Repo, nicht in diesen Schritt.
+          npm ci
+          node -p "'Capacitor iOS ' + require('@capacitor/ios/package.json').version"
 
       - name: Build web app
         # VITE_SCREENTIME_UI wird hier NICHT gesetzt. Ist sie in den Codemagic-
