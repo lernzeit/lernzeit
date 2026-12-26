@@ -140,3 +140,25 @@ export function cleanHint(value: unknown): string | null {
   if (/^\[[\s\S]*\]$/.test(s) || /^\{[\s\S]*\}$/.test(s)) return null;
   return s.substring(0, 200);
 }
+
+/**
+ * Position der richtigen Option, bestimmt ueber ihren Wortlaut. Das Modell
+ * nannte frueher selbst eine Nummer 0-3 und zaehlte dabei haeufig ab 1 – dann
+ * galt die Option NACH der richtigen als Loesung (Befund 26.12.2026).
+ * -1, wenn der Wortlaut keiner oder mehreren Optionen entspricht.
+ */
+export function indexDerRichtigenOption(optionen: string[], wortlaut: unknown): number {
+  if (typeof wortlaut !== 'string' && typeof wortlaut !== 'number') return -1;
+  const gesucht = String(wortlaut).normalize('NFC').trim();
+  if (!gesucht) return -1;
+  const eindeutigerTreffer = (form: (s: string) => string): number => {
+    const ziel = form(gesucht);
+    const treffer = optionen.map((o, i) => (form(o.normalize('NFC').trim()) === ziel ? i : -1)).filter((i) => i >= 0);
+    return ziel && treffer.length === 1 ? treffer[0] : -1;
+  };
+  const genau = eindeutigerTreffer((s) => s);
+  if (genau >= 0) return genau;
+  // Nur Rahmen und Leerraum angleichen; Akzente, Gross-/Kleinschreibung und
+  // Satzzeichen im Text koennen gerade der Unterschied sein.
+  return eindeutigerTreffer((s) => s.replace(/^["„“]+|["“”]+$/g, '').replace(/\s+/g, ' ').trim());
+}

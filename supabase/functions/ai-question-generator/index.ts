@@ -15,7 +15,7 @@ import {
 } from "../_shared/question-prompt.ts";
 import { fehlenAkzente, hatZeichensalat } from '../_shared/franzoesisch.ts';
 import { FRANZOESISCH_REGEL, franzoesischStoff } from '../_shared/franzoesisch-prompt.ts';
-import { cleanHint, hatAuszeichnung, hatCodeReste, parseChoiceOptions } from '../_shared/choice-options.ts';
+import { cleanHint, hatAuszeichnung, hatCodeReste, indexDerRichtigenOption, parseChoiceOptions } from '../_shared/choice-options.ts';
 import { grundlagenAnteil, grundlagenFrage } from '../_shared/grundlagen-mathe.ts';
 
 const corsHeaders = {
@@ -506,7 +506,7 @@ serve(async (req) => {
             question_text: { type: "string", description: "Die Frage auf Deutsch (bei FILL_BLANK mit ___ für jede Lücke)" },
             question_type: { type: "string", enum: ["MULTIPLE_CHOICE", "FREETEXT", "SORT", "MATCH", "FILL_BLANK"] },
             options: { type: "array", items: { type: "string" }, description: "MULTIPLE_CHOICE: genau 4 Antwortoptionen. SORT: die Elemente in der RICHTIGEN Reihenfolge (die App mischt sie). Sonst leer lassen." },
-            correct_index: { type: "integer", description: "Nur MULTIPLE_CHOICE: Index 0-3 der richtigen Option in options" },
+            correct_option: { type: "string", description: "Nur MULTIPLE_CHOICE: die richtige Option, Zeichen für Zeichen wie in options (Wortlaut, keine Nummer)" },
             pairs: {
               type: "array",
               description: "Nur MATCH: 3-5 Paare, jede rechte Seite genau EINMAL (1:1). Keine Gruppen wie Obst/Gemüse oder Tag/Nacht, bei denen zwei Begriffe dieselbe Zuordnung haben – dafür MULTIPLE_CHOICE nehmen.",
@@ -663,7 +663,7 @@ serve(async (req) => {
           console.warn(`⚠️ Unrenderable: ${lastError}`);
           // Rohantwort zur Fehlersuche (nur Frageninhalt, keine Nutzerdaten).
           try {
-            console.warn(`🧾 Roh ${String(rawType)}: ${JSON.stringify({ a: question.correct_answer ?? question.correctAnswer, o: question.options, t: question.task }).slice(0, 600)}`);
+            console.warn(`🧾 Roh ${String(rawType)}: ${JSON.stringify({ a: question.correct_option ?? question.correct_answer ?? question.correctAnswer, o: question.options, t: question.task }).slice(0, 600)}`);
           } catch { /* egal */ }
           question = null;
         }
@@ -925,16 +925,19 @@ function hasNonEmptyTextAnswer(value: unknown): boolean {
 }
 
 /**
- * Uebertraegt die getypten Felder des Tools (correct_index, pairs, Listen in
+ * Uebertraegt die getypten Felder des Tools (correct_option, pairs, Listen in
  * options) in das bisherige Format (correct_answer/options), das Pruefung,
  * Cache und App erwarten. Aeltere Antworten ohne diese Felder bleiben, wie sie sind.
  */
 function uebertrageGetypteFelder(q: Record<string, unknown>): void {
   const typ = q.question_type ?? q.questionType;
   const liste = Array.isArray(q.options) ? (q.options as unknown[]).map((x) => String(x ?? '').trim()).filter(Boolean) : null;
-  if (typ === 'MULTIPLE_CHOICE' && liste && typeof q.correct_index === 'number') {
-    q.options = liste;
-    q.correct_answer = q.correct_index;
+  if (typ === 'MULTIPLE_CHOICE' && liste) {
+    // Position ueber den Wortlaut; ohne eindeutigen Treffer wird die Frage verworfen.
+    const optionen = parseChoiceOptions(liste);
+    const index = indexDerRichtigenOption(optionen, q.correct_option ?? q.correct_answer);
+    q.options = optionen;
+    q.correct_answer = index >= 0 ? index : null;
   }
   if (typ === 'SORT' && liste && liste.length >= 2) {
     const a = tryParseStructuredValue(q.correct_answer);
@@ -1155,7 +1158,7 @@ ${typeInstructions}
 
 Gib die Frage über submit_question zurück (als JSON, falls kein Werkzeug verfügbar ist):
 - question_text, question_type "${questionType}", optional hint und task
-- MULTIPLE_CHOICE: options (4 Strings) und correct_index (0-3)
+- MULTIPLE_CHOICE: options (4 Strings) und correct_option (die richtige Option im Wortlaut)
 - SORT: options in richtiger Reihenfolge
 - MATCH: pairs [{"left": "...", "right": "..."}]
 - FREETEXT und FILL_BLANK: correct_answer als Text`;
@@ -1296,10 +1299,10 @@ function getTypeSpecificInstructions(questionType: string, category: QuestionCat
 
   const instructions: Record<string, string> = {
     'MULTIPLE_CHOICE': `MULTIPLE_CHOICE:
-- correct_index: Index 0-3 der korrekten Option
+- correct_option: die korrekte Option, Zeichen für Zeichen wie in options (keine Nummer)
 - ${mcAnswerRule}
 - Plausible Distraktoren, eine eindeutig korrekte Antwort
-- Prüfe: correct_index zeigt auf die richtige Option!`,
+- Rechne bzw. prüfe selbst nach: Die richtige Antwort MUSS in options stehen, und nur EINE Option darf richtig sein!`,
 
     'FREETEXT': `FREETEXT:
 - ${freetextAnswerRule}

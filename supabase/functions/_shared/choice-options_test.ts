@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { cleanHint, hatAuszeichnung, hatCodeReste, parseChoiceOptions } from './choice-options.ts';
+import { cleanHint, hatAuszeichnung, hatCodeReste, indexDerRichtigenOption, parseChoiceOptions } from './choice-options.ts';
 
 // Alle Eingaben stammen aus ai_question_cache (Befund 29.09.2026).
 
@@ -104,4 +104,21 @@ Deno.test('„hervorgehoben“ als Verb ist keine Auszeichnung', () => {
   assertEquals(hatAuszeichnung('damit der Garten als Ort besonders hervorgehoben wird'), false);
   assertEquals(hatAuszeichnung('Bestimme das hervorgehobene Wort.'), true);
   assertEquals(hatAuszeichnung('der fettgedruckten Wörter'), true);
+});
+
+Deno.test('Richtige Option ueber den Wortlaut statt ueber eine Nummer', () => {
+  const cinema = ['Tu veux aller au cinéma ?', 'Tu veux aller à la cinéma ?', 'Tu veux aller aux cinéma ?', "Tu veux aller à l' cinéma ?"];
+  assertEquals(indexDerRichtigenOption(cinema, 'Tu veux aller au cinéma ?'), 0);
+  assertEquals(indexDerRichtigenOption(['did, read', 'does, read', 'does, reads', 'did, reads'], ' does, read '), 1);
+  // Zahlen sind Wortlaut, nie Position
+  assertEquals(indexDerRichtigenOption(['3', '2', '1', '0'], '1'), 2);
+  assertEquals(indexDerRichtigenOption(['3', '2', '1', '0'], 2), 1);
+  // Rahmenzeichen egal, Akzente und Grossschreibung nicht
+  assertEquals(indexDerRichtigenOption(['Ural', 'Alpen'], '„Alpen“'), 1);
+  assertEquals(indexDerRichtigenOption(['parle', 'parlé'], 'parlé'), 1);
+  assertEquals(indexDerRichtigenOption(['das essen', 'das Essen'], 'das Essen'), 1);
+  // Nicht vorhanden oder mehrdeutig
+  assertEquals(indexDerRichtigenOption(['12', '18', '24', '36'], '72'), -1);
+  assertEquals(indexDerRichtigenOption(['a', 'a'], 'a'), -1);
+  assertEquals(indexDerRichtigenOption(['a', 'b'], undefined), -1);
 });

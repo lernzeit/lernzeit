@@ -18,7 +18,7 @@ import {
 } from './question-prompt.ts';
 import { fehlenAkzente, hatZeichensalat } from './franzoesisch.ts';
 import { FRANZOESISCH_REGEL, franzoesischStoff } from './franzoesisch-prompt.ts';
-import { cleanHint, hatCodeReste, parseChoiceOptions } from './choice-options.ts';
+import { cleanHint, hatAuszeichnung, hatCodeReste, parseChoiceOptions } from './choice-options.ts';
 // ── Subject Domain Hints: all 10 subjects with open thematic categories ──
 // Instead of fixed skill lists, we provide broad domain hints.
 // Gemini autonomously selects a concrete sub-topic appropriate for the grade.
@@ -369,6 +369,12 @@ export function parseAndValidate(
   const alles = JSON.stringify([questionText, parsed.task, parsed.options, parsed.correct_answer, parsed.hint]);
   if (hatZeichensalat(alles) || (subject === 'french' && fehlenAkzente(alles))) {
     console.warn('Zeichen kaputt oder Akzente fehlen:', questionText);
+    return null;
+  }
+
+  // Fett, kursiv oder HTML zeigt die App woertlich an (wie im Live-Generator).
+  if ([questionText, String(parsed.task ?? ''), JSON.stringify(parsed.options ?? ''), JSON.stringify(parsed.correct_answer ?? '')].some(hatAuszeichnung)) {
+    console.warn('Auszeichnung im Text:', questionText);
     return null;
   }
 

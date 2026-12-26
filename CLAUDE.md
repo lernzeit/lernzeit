@@ -170,10 +170,12 @@ Supabase-Secrets gelöscht werden.
 ## Fragen-Erzeugung (Stand 05.10.2026)
 
 - `ai-question-generator` nutzt ein Werkzeug-Schema mit getypten Feldern (`options` string[],
-  `correct_index`, `pairs` {left,right}[], `correct_answer` string); `uebertrageGetypteFelder()`
+  `correct_option` = Wortlaut der richtigen Option, `pairs` {left,right}[], `correct_answer` string); `uebertrageGetypteFelder()`
   bringt sie ins alte Format. Ohne Typen lieferte Gemini Listen als `"["` (bis 88 % verworfen).
 - Formatfehler stehen mit Rohantwort im Funktionsprotokoll (`🧾 Roh …`). Kontrolle:
   `query_logs` nach `Unrenderable` bzw. `Cache fallback: serving` zählen.
+- Auswahlfragen (26.12.2026): Das Live-Modell nennt die richtige Option im Wortlaut, die Position bestimmt der Server
+  (`indexDerRichtigenOption`). Vorher nannte es eine Nummer und zählte oft ab 1 → die Option NACH der richtigen galt als Lösung.
 - Auszeichnungen (24.10.2026): HTML, `**fett**`, `_kursiv_` und Verweise wie „das unterstrichene Wort“ kann die App
   nicht darstellen → `hatAuszeichnung()` verwirft sie; Optionen ganz in Anführungszeichen verlieren diese
   (`ohneRahmenZitat`, beides in `_shared/choice-options.ts`).
