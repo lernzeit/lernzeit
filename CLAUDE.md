@@ -184,7 +184,8 @@ Supabase-Secrets gelöscht werden.
 
 ## KI-Notweg Privatemode (Stand 26.12.2026)
 
-- Antworten weder Gemini noch OpenRouter, ruft `callAI` die Funktion `ki-notweg` auf (Privatemode, `gpt-oss-120b`, Env `PRIVATEMODE_MODELL`).
+- Antworten weder Gemini noch OpenRouter, ruft `callAI` die Funktion `ki-notweg` auf (Privatemode, `deepseek-flash-latest`, Ersatz
+  `glm-5.3-flash`, Env `PRIVATEMODE_MODELL`; `gpt-oss-120b` sortierte im Vergleich 3 von 6 Aufgaben falsch).
   Nur mit Secret `PRIVATEMODE_API_KEY`, nur wo jemand wartet (`WARTENDE` in `_shared/ki-notweg.ts`), nie für Hintergrundjobs, Fotos,
   Vorlesen. Spätestens nach 18 s (die App bricht eine Frage nach 30 s ab). Messwerte: `ai_model_metrics`, `provider = 'privatemode'`.
 - Eigene Funktion, weil das SDK 29 MB WASM lädt (Supabase: 20 MB je Funktion, 256 MB Speicher, 2 s Rechenzeit): SDK-Dateien in

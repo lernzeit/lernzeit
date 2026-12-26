@@ -11,7 +11,11 @@ import { PrivatemodeCore } from './vendor/privatemode-ai.js';
 import { createWasmClient, initWasm } from './vendor/wasm.js';
 import { ladeWasm, SDK_VERSION } from './sdk-paket.ts';
 
-const STANDARD_MODELL = 'gpt-oss-120b';
+// Vergleich vom 26.12.2026 mit echten Aufgaben: DeepSeek 17 von 17 Lösungen richtig,
+// GLM Flash mit einzelnen Rechenfehlern, gpt-oss-120b bei Sortieraufgaben 3 von 6 falsch.
+const STANDARD_MODELL = 'deepseek-flash-latest';
+/** Falls Privatemode das Modell (dort noch „Vorschau“) aus dem Angebot nimmt. */
+const ERSATZ_MODELL = 'glm-5.3-flash';
 const HOECHSTENS_MS = 60_000;
 
 const json = (daten: unknown, status = 200) =>
@@ -114,15 +118,30 @@ Deno.serve(async (req) => {
     const start = Date.now();
     const client = await verbinden(apiKey);
 
+    const mitErsatz = async <T>(tu: () => Promise<T>): Promise<T> => {
+      try {
+        return await tu();
+      } catch (err) {
+        const status = (err as { status?: number })?.status;
+        if ((status !== 400 && status !== 404) || anfrage.model === ERSATZ_MODELL) throw err;
+        console.warn(`Modell ${anfrage.model} abgelehnt (${status}), weiter mit ${ERSATZ_MODELL}`);
+        anfrage.model = ERSATZ_MODELL;
+        return await tu();
+      }
+    };
+
     if (!body.stream) {
-      const { body: antwort } = await client.chatCompletions(anfrage, { signal });
+      const { body: antwort } = await mitErsatz(() => client.chatCompletions(anfrage, { signal }));
       console.log(`🟣 Privatemode ${anfrage.model}: ${Date.now() - start} ms`);
       return json(antwort);
     }
 
     // Erst antworten, wenn der erste Teil da ist – vorher ist ein Fehler noch ein HTTP-Status.
-    const teile = client.streamChatCompletions(anfrage, { signal })[Symbol.asyncIterator]();
-    let naechster = await teile.next();
+    const { teile, erster } = await mitErsatz(async () => {
+      const teile = client.streamChatCompletions(anfrage, { signal })[Symbol.asyncIterator]();
+      return { teile, erster: await teile.next() };
+    });
+    let naechster = erster;
     const enc = new TextEncoder();
     return new Response(new ReadableStream({
       async pull(c) {

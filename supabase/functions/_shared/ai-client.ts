@@ -343,7 +343,7 @@ async function tryProvider(
   return await doFetch();
 }
 
-const NOTWEG_MODELL = 'privatemode/gpt-oss-120b';
+const NOTWEG_MODELL = 'privatemode/deepseek-flash-latest';
 const NOTWEG_TIMEOUT_MS = 30_000;
 
 /**

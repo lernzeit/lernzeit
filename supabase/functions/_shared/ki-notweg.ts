@@ -53,7 +53,7 @@ export function notwegAnfrage(o: NotwegAnfrage, denkstufe: string | null, maxTok
     ...(o.tool_choice ? { tool_choice: o.tool_choice } : {}),
     ...(o.stream ? { stream: true, stream_options: { include_usage: true } } : {}),
     ...(maxTokens ? { max_tokens: maxTokens } : {}),
-    // gpt-oss kennt nur low/medium/high
+    // „minimal“ kennt dort kein Modell; „medium“ passt `ki-notweg` an das Modell an
     reasoning_effort: denkstufe === 'medium' || denkstufe === 'high' ? denkstufe : 'low',
   };
 }
