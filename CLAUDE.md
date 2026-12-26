@@ -206,6 +206,12 @@ Supabase-Secrets gelöscht werden.
 - Stoff nach Lernjahren und Schreibregeln: `_shared/franzoesisch-prompt.ts` (Live und Vorproduktion). Aufgaben mit kaputten Zeichen (alle
   Fächer) oder weggelassenen Akzenten (Französisch) werden verworfen. Handschrift `playpen-sans-notiz.woff2` enthält die Zeichen.
 
+## Fragenvorrat vorproduzieren (Stand 26.12.2026)
+
+- `cache-prefill` (Cron 0/8/16 Uhr UTC, 12 Fragen je Lauf, höchstens 90 Aufrufe am Tag, ~0,5 Cent je Frage über OpenRouter).
+  Ziele in `_shared/prefill-ziele.ts`: sonst 20 je Klasse/Fach, Französisch Klasse 7 = 200 (zuerst), Klasse 5–10 sonst 100;
+  jeder dritte Platz bleibt für Fächer unter 20. Dubletten nach Anweisung + Satz (`fragenText`), auch in `cache-cleanup`.
+
 ## Prompt-Regeln aus Feedback (Stand 01.11.2026)
 
 - `analyze-feedback` antwortet sofort und arbeitet im Hintergrund; Stand in `feedback_analyse_laeufe` (Admin-Panel „Regeln“

@@ -12,6 +12,7 @@ import {
   SUBJECT_DOMAINS,
 } from "../_shared/prefill-prompt.ts";
 import { checkBudget, makeDeadline, pace } from "../_shared/job-budget.ts";
+import { fragenText, planeLauf, vorratsZiel } from "../_shared/prefill-ziele.ts";
 
 /** Tagesbudget der Vorproduktion. Bewusst niedrig — siehe _shared/job-budget.ts. */
 const PREFILL_MAX_PER_DAY = 90;
@@ -23,16 +24,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// ── Rate limit: Gemini 2.5 Pro Free Tier = 5 RPM, 50 RPD ──
-const DELAY_BETWEEN_REQUESTS_MS = 13_000; // ~4.6/min → under 5 RPM limit
-const MAX_QUESTIONS_PER_RUN = 15;         // conserves daily quota (leaves buffer)
-const MIN_CACHE_THRESHOLD = 20;           // generate until each combo has this many
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+// Ziele je Klasse und Fach: _shared/prefill-ziele.ts. Der Cron fordert 12 Fragen je Lauf an, das passt bei
+// rund 10 s je Aufruf in die Laufzeit. Bis 26.12.2026 kamen 13 s Wartezeit je Frage dazu (Gratis-Grenze von
+// Gemini 2.5 Pro, das hier nicht mehr läuft); damit schaffte ein Lauf nur die Hälfte.
+const MAX_QUESTIONS_PER_RUN = 15;
+/** So viele vorhandene Fragen nennt der Prompt, damit bei großem Vorrat nichts doppelt entsteht. */
+const BEISPIELE_IM_PROMPT = 40;
 
 // ── Batch generation via the shared callAI pipeline ─────────────────────────
 
@@ -164,14 +161,11 @@ serve(async (req) => {
       if (grade < domainInfo.minGrade || grade > domainInfo.maxGrade) continue;
 
       const current = cacheMap.get(`${grade}-${subject}`) ?? 0;
-      if (current < MIN_CACHE_THRESHOLD) {
+      if (current < vorratsZiel(subject, grade)) {
         targets.push({ grade, subject, currentCount: current });
       }
     }
   }
-
-  // Sort by most underrepresented first
-  targets.sort((a, b) => a.currentCount - b.currentCount);
 
   if (targets.length === 0) {
     console.log('✅ Cache is well-stocked — nothing to generate');
@@ -180,7 +174,8 @@ serve(async (req) => {
     });
   }
 
-  console.log(`🎯 ${targets.length} combos below threshold. Generating up to ${maxQuestions} questions...`);
+  const plan = planeLauf(targets, maxQuestions);
+  console.log(`🎯 ${targets.length} combos below target. Generating up to ${plan.length} questions...`);
 
   // ── Step 2b: Load existing questions per target for deduplication ────────
   function normalizeMathExpr(text: string): string {
@@ -199,16 +194,18 @@ serve(async (req) => {
   }
 
   const existingQuestionsMap = new Map<string, string[]>();
-  for (const target of targets) {
+  for (const target of plan) {
     const key = `${target.grade}-${target.subject}`;
     if (!existingQuestionsMap.has(key)) {
       const { data } = await adminClient
         .from('ai_question_cache')
-        .select('question_text')
+        .select('question_text, task')
         .eq('grade', target.grade)
         .eq('subject', target.subject)
-        .limit(200);
-      existingQuestionsMap.set(key, (data ?? []).map(r => r.question_text));
+        .order('created_at', { ascending: false })
+        .limit(400);
+      // Älteste zuerst: neue Fragen kommen hinten dazu, der Prompt nennt die jüngsten
+      existingQuestionsMap.set(key, (data ?? []).map(r => fragenText(r.question_text, r.task)).reverse());
     }
   }
 
@@ -250,8 +247,7 @@ serve(async (req) => {
   // Gruende fuer Fehlschlaege, damit ein leerer Lauf diagnostizierbar ist.
   const diagnostics: string[] = [];
 
-  for (let i = 0; i < Math.min(maxQuestions, targets.length * 3); i++) {
-    if (generated >= maxQuestions) break;
+  for (const { grade, subject, slot } of plan) {
     if (budgetLeft <= 0) {
       console.log('[prefill] Tagesbudget waehrend des Laufs erreicht');
       break;
@@ -261,28 +257,24 @@ serve(async (req) => {
       break;
     }
 
-    const target = targets[i % targets.length];
-    const { grade, subject } = target;
-
-    const slotIndex = generated;
     const category = pickCategory(subject, grade, categoryMix);
-    const questionType = getQuestionType(subject, slotIndex, category);
-    const difficulty = getDifficulty(slotIndex);
+    const questionType = getQuestionType(subject, slot, category);
+    const difficulty = getDifficulty(slot);
 
     const cacheKey = `${grade}-${subject}`;
     const existingTexts = existingQuestionsMap.get(cacheKey) ?? [];
-    const excludeSample = existingTexts.slice(-8);
+    const excludeSample = existingTexts.slice(-BEISPIELE_IM_PROMPT);
 
-    console.log(`[${generated + 1}/${maxQuestions}] G${grade} ${subject} | ${questionType} | ${difficulty} | ${category} | Existing: ${existingTexts.length}`);
+    console.log(`[${generated + 1}/${plan.length}] G${grade} ${subject} | ${questionType} | ${difficulty} | ${category} | Existing: ${existingTexts.length}`);
 
     try {
       const systemPrompt = buildSystemPrompt(category, subject) + rulesBlockFuer(subject, grade);
       let userPrompt = buildQuestionPrompt(grade, subject, difficulty, questionType, category);
       if (excludeSample.length > 0) {
-        userPrompt += `\n\nWICHTIG – Diese Fragen existieren bereits. Erstelle eine VÖLLIG ANDERE Frage:\n${excludeSample.map(t => `- "${t.substring(0, 60)}"`).join('\n')}`;
+        userPrompt += `\n\nWICHTIG – Diese Fragen existieren bereits. Erstelle eine VÖLLIG ANDERE Frage:\n${excludeSample.map(t => `- "${t.replace(/\s+/g, ' ').substring(0, 130)}"`).join('\n')}`;
       }
 
-      // 20 Anfragen/Minute bei kostenlosen Modellen -> 3s Mindestabstand.
+      // Mindestabstand zwischen zwei Aufrufen, siehe job-budget.ts
       lastCallAt = await pace(lastCallAt);
       budgetLeft--;
       const rawJson = await callGemini(systemPrompt, userPrompt, GEMINI_API_KEY, diagnostics);
@@ -303,7 +295,7 @@ serve(async (req) => {
       }
 
       // ── Deduplication check ──
-      const newText = validated.question_text as string;
+      const newText = fragenText(validated.question_text as string, validated.task);
       if (isDuplicate(newText, existingTexts, subject)) {
         console.warn(`⚠️ Duplicate detected, skipping: "${newText.substring(0, 60)}..."`);
         failed++;
@@ -331,11 +323,6 @@ serve(async (req) => {
       }
       console.error('Generation error:', msg);
       failed++;
-    }
-
-    // Rate-limit-safe delay (Gemini 2.5 Pro: 5 RPM free tier)
-    if (generated + failed < maxQuestions) {
-      await sleep(DELAY_BETWEEN_REQUESTS_MS);
     }
   }
 

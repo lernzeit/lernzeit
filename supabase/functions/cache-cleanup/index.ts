@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { fragenText } from "../_shared/prefill-ziele.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,7 +39,7 @@ Deno.serve(async (req) => {
     // Find duplicates by normalized question_text + grade + subject
     const { data: allQuestions, error: fetchErr } = await supabase
       .from("ai_question_cache")
-      .select("id, question_text, grade, subject, created_at, times_served")
+      .select("id, question_text, task, grade, subject, created_at, times_served")
       .order("created_at", { ascending: true });
 
     if (fetchErr) throw fetchErr;
@@ -48,7 +49,7 @@ Deno.serve(async (req) => {
       const duplicateIds: string[] = [];
 
       for (const q of allQuestions) {
-        const key = normalizeCacheKey(q.question_text, q.grade, q.subject);
+        const key = normalizeCacheKey(fragenText(q.question_text, q.task), q.grade, q.subject);
         const existing = seen.get(key);
         if (existing) {
           // Keep the one served less (fresher), remove the other
