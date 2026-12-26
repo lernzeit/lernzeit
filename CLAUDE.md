@@ -182,6 +182,15 @@ Supabase-Secrets gelöscht werden.
 - Lernplan-Fragen: nur Inhalte des Plans (Thema, Tages-Schwerpunkte, Foto-Stoff), bis zu drei
   Versuche, nie eine Ersatzfrage aus dem Cache.
 
+## KI-Notweg Privatemode (Stand 26.12.2026)
+
+- Antworten weder Gemini noch OpenRouter, ruft `callAI` die Funktion `ki-notweg` auf (Privatemode, `gpt-oss-120b`, Env `PRIVATEMODE_MODELL`).
+  Nur mit Secret `PRIVATEMODE_API_KEY`, nur wo jemand wartet (`WARTENDE` in `_shared/ki-notweg.ts`), nie für Hintergrundjobs, Fotos,
+  Vorlesen. Spätestens nach 18 s (die App bricht eine Frage nach 30 s ab). Messwerte: `ai_model_metrics`, `provider = 'privatemode'`.
+- Eigene Funktion, weil das SDK 29 MB WASM lädt (Supabase: 20 MB je Funktion, 256 MB Speicher, 2 s Rechenzeit): SDK-Dateien in
+  `ki-notweg/vendor/` (LIESMICH dort), WASM zur Laufzeit aus dem Bucket `ki-notweg`, sonst npm, mit Prüfsumme.
+- Probe: Service-Rolle mit `{"probe":true}` (Ladezeiten, Prüfung des Servers, Modelle des Schlüssels).
+
 ## Französisch (Stand 22.12.2026)
 
 - Fach `french`, Klasse 5–10 wie Latein, standardmäßig sichtbar (Eltern blenden es in den Regeln aus). Erscheint in den Apps erst mit dem

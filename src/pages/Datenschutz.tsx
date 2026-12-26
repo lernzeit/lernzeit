@@ -17,7 +17,7 @@ import { RechtsKasten, RechtsSeite } from '@/components/landing/RechtsSeite';
  * Skripte vor). Offene Punkte: docs/rechtstexte-pruefung.md.
  */
 const Datenschutz = () => (
-  <RechtsSeite titel="Datenschutzerklärung" stand="31. Oktober 2026">
+  <RechtsSeite titel="Datenschutzerklärung" stand="26. Dezember 2026">
     <Seo
       title={META_DATENSCHUTZ.title}
       description={META_DATENSCHUTZ.description}
@@ -241,6 +241,11 @@ const Datenschutz = () => (
           Übermittelt werden die Aufgabe und die Eingabe bzw. die Fotos, ohne personenbezogene Kennungen wie Name oder
           E-Mail-Adresse. Vorgelesene Texte speichern wir als Tondatei bis zu zwei Monate, damit derselbe Text nicht
           erneut erzeugt werden muss.
+        </li>
+        <li>
+          <strong>Edgeless Systems GmbH</strong> (Privatemode, Deutschland): Ersatz, wenn Google Gemini und OpenRouter
+          nicht erreichbar sind. Übermittelt werden dieselben Angaben, jedoch keine Fotos. Die Inhalte sind durchgehend
+          verschlüsselt und werden in der EU verarbeitet.
         </li>
         <li><strong>OneSignal, Inc.</strong> (USA): Push-Benachrichtigungen und Service-E-Mails an Eltern</li>
         <li>

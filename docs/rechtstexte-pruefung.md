@@ -98,7 +98,7 @@ Der Entwurf zur Werbemessung (`docs/datenschutz-entwurf.md`, § 8a) ist
 | 3 | Cookie-Banner | keine Cookies, kein Drittanbieter-Tool → kein Banner nötig; offen nur die Zufallskennung im localStorage (Kanzlei-Frage 2). Kommt Werbemessung, braucht es eine CMP (Entwurf liegt vor) |
 | 4 | Zustimmung → Statistik-Tool | kein fremdes Statistik-Tool; eigene Messung in `analytics_events`, siehe 3 |
 | 5 | Schriften vom eigenen Server | ja: Plus Jakarta Sans und Playpen Sans aus `public/fonts`, keine Google-Fonts-Aufrufe |
-| 6 | AVV | vom Betreiber zu prüfen, ob abgeschlossen: Supabase, Stripe, OneSignal, IONOS, Google (Gemini API), OpenRouter, RevenueCat, Lovable |
+| 6 | AVV | vom Betreiber zu prüfen, ob abgeschlossen: Supabase, Stripe, OneSignal, IONOS, Google (Gemini API), OpenRouter, Edgeless Systems (Privatemode, vor dem Hinterlegen des Schlüssels), RevenueCat, Lovable |
 | 7 | AGB | erledigt |
 | 8 | Widerrufsbelehrung | erledigt, mit Widerrufsfunktion (§ 356a BGB) |
 | 9 | Kontaktformular mit DS-Erklärung | Hinweis mit Link ergänzt. Das Formular öffnet nur das E-Mail-Programm; ein zweiter schneller Kontaktweg neben der E-Mail (z. B. Telefon) fehlt weiter |
