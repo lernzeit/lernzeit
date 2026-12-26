@@ -1,0 +1,47 @@
+name: Website bauen und prüfen
+
+# Baut die Website so, wie es der künftige Hoster (IONOS Deploy Now, ebenfalls über GitHub
+# Actions) tut, und bricht ab, wenn eine vorgerenderte Seite fehlt. Veröffentlicht nichts.
+# Ablauf des Umzugs: docs/lovable-umzug.md
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'vite.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/verify-prerender.mjs'
+      - '.github/workflows/website-pruefen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-pruefen
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          PRERENDER_STRENG: 'true'
+      - name: Dateien für den Webserver vorhanden
+        run: |
+          for f in .htaccess .well-known/apple-app-site-association .well-known/assetlinks.json sw.js start/index.html; do
+            test -s "dist/$f" || { echo "::error::dist/$f fehlt"; exit 1; }
+          done
+          du -sh dist

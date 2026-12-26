@@ -15,6 +15,7 @@
     "test:e2e:ui": "playwright test --ui",
     "verify-claims": "node scripts/verify-claims.mjs",
     "test:analytics": "node scripts/test-analytics.mjs",
+    "test:hosting": "node scripts/pruefe-hosting.mjs",
     "test:edge": "node scripts/test-edge-functions.mjs",
     "test:ios": "ruby scripts/test-ios-extensions.rb",
     "typecheck": "tsc -b --noEmit",

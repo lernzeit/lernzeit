@@ -131,6 +131,8 @@ for (const { path, needle, jsonLd } of ROUTES) {
 if (failures.length) {
   console.warn('\n⚠️  Prerender-Check meldet Warnungen:');
   for (const f of failures) console.warn('  ' + f);
+  // Im GitHub-Workflow (website-pruefen.yml) soll eine fehlende Seite auffallen
+  if (process.env.PRERENDER_STRENG === 'true') process.exit(1);
   console.warn('\nBuild wird nicht abgebrochen – Prerender-Warnungen sind nicht blockierend.');
   process.exit(0);
 }

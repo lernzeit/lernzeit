@@ -1,0 +1,55 @@
+# Auslieferung von lernzeit.app über Apache (IONOS). Bei Lovable ohne Wirkung.
+# Prüfen: npm run test:hosting -- https://<adresse>   Ablauf: docs/lovable-umzug.md
+
+# Keine Weiterleitung /start → /start/ (die Canonicals haben keinen Schrägstrich am Ende)
+DirectorySlash Off
+DirectoryIndex index.html
+
+# Unbekannte Adressen: Seite „nicht gefunden“ der App, mit echtem Status 404
+ErrorDocument 404 /index.html
+
+AddDefaultCharset utf-8
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType text/javascript .js .mjs
+  AddType font/woff2 .woff2
+  AddType image/webp .webp
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Versteckte Dateien nicht ausliefern, außer .well-known (App-Links iOS und Android)
+  RewriteRule "(^|/)\.(?!well-known(/|$))" - [R=404,L]
+
+  # Vorgerenderte Seiten: /start → /start/index.html, Adresse bleibt
+  RewriteCond %{DOCUMENT_ROOT}/$1/index.html -f
+  RewriteRule ^(.+?)/?$ /$1/index.html [L]
+
+  # Ordner ohne eigene Seite (z. B. /assets)
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^.+$ - [R=404,L]
+
+  # Seiten der App ohne vorgerendertes HTML (src/App.tsx). Neue Route dort = hier ergänzen,
+  # sonst antwortet der Server mit 404 (npm run test:hosting prüft das).
+  RewriteRule ^(auth|reset-password|email-bestaetigung|kündigen|account-loeschen|delete-account|ideen)/?$ /index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # HTML, Service Worker und Manifest immer neu prüfen, damit neue Fassungen sofort ankommen
+  <FilesMatch "(\.html|\.webmanifest|^sw\.js|^registerSW\.js|^workbox-.*\.js)$">
+    Header set Cache-Control "no-cache, must-revalidate, max-age=0"
+  </FilesMatch>
+  # Dateien mit Prüfsumme im Namen (Ordner /assets) ändern sich nie. Nur bei Erfolg: ein 404 darf nicht hängen bleiben
+  <If "%{REQUEST_URI} =~ m#^/assets/# && %{REQUEST_STATUS} == 200">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  # Apple verlangt JSON; die Datei hat keine Endung
+  <FilesMatch "^apple-app-site-association$">
+    Header set Content-Type "application/json"
+  </FilesMatch>
+</IfModule>

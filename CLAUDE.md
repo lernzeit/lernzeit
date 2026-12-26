@@ -41,6 +41,10 @@ Folgen daraus:
 
 ## Lovable ablösen (Stand 03.10.2026)
 
+Ziel und Ablauf (26.12.2026): `docs/lovable-umzug.md` – IONOS Deploy Now, vorbereitet, noch nicht umgestellt. Serverregeln in
+`public/.htaccess`: Neue Route in `App.tsx` ohne Vorrendern = dort eintragen, sonst später 404. Prüfen:
+`npm run test:hosting -- https://<adresse>`.
+
 Geprüft im Code, in Supabase und per Rückfrage an Lovable: Datenbank (eigene
 Supabase-Organisation „LernZeit“), Auth, Login-Mails (IONOS-SMTP), KI (Gemini/
 OpenRouter, 0 Aufrufe ans Lovable-Gateway in 30 Tagen), Cron und Push hängen nicht an
