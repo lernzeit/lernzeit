@@ -747,6 +747,28 @@ export type Database = {
         }
         Relationships: []
       }
+      code_versuche: {
+        Row: {
+          art: string
+          created_at: string
+          id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          art: string
+          created_at?: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          art?: string
+          created_at?: string
+          id?: never
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_challenges: {
         Row: {
           challenge_date: string
@@ -3172,6 +3194,7 @@ export type Database = {
       }
       avatar_preis: { Args: { p_avatar: string }; Returns: number }
       avatar_saison: { Args: { p_avatar: string }; Returns: string }
+      bin_elternteil: { Args: Record<PropertyKey, never>; Returns: boolean }
       cap_referral_grant: {
         Args: { p_requested: number; p_user_id: string }
         Returns: number
@@ -3208,6 +3231,15 @@ export type Database = {
       cleanup_expired_screen_time_requests: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      code_versuche_erschoepft: { Args: { p_art: string }; Returns: boolean }
+      eltern_namen: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          role: string
+        }[]
       }
       extrazeit_geben: {
         Args: { p_child: string; p_minuten: number }
@@ -3325,6 +3357,7 @@ export type Database = {
         Returns: boolean
       }
       heute_berlin: { Args: Record<PropertyKey, never>; Returns: string }
+      ich_habe_premium: { Args: Record<PropertyKey, never>; Returns: boolean }
       inhalt_melden: {
         Args: {
           p_art: string
@@ -3335,6 +3368,7 @@ export type Database = {
         Returns: boolean
       }
       is_premium: { Args: { user_id: string }; Returns: boolean }
+      ist_mein_kind: { Args: { p_kind: string }; Returns: boolean }
       ist_weihnachtszeit: { Args: { p_tag: string }; Returns: boolean }
       lernplan_starten: { Args: { p_plan_id: string }; Returns: string }
       link_referral: { Args: { p_code: string }; Returns: Json }
@@ -3395,6 +3429,18 @@ export type Database = {
           user_id: string
         }[]
       }
+      mein_erfolg_stand: {
+        Args: { p_category: string; p_type: string }
+        Returns: number
+      }
+      meine_lerntage: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          kette: number
+          letzter: string
+        }[]
+      }
+      meine_sekunden_je_aufgabe: { Args: { p_fach: string }; Returns: number }
       mit_tinte_freischalten: {
         Args: { p_art: string; p_ding: string }
         Returns: Json
