@@ -37,8 +37,25 @@ export async function initDeepLinkHandler() {
     // Er trägt Anmeldedaten und ist keine Seite, zu der navigiert wird.
     // Siehe services/nativeOAuth.ts.
     const { uebernimmOAuthRueckkehr } = await import('./nativeOAuth');
+    const { PASSWORT_SEITE, merkePasswortLink, passwortLinkDaten } = await import('@/lib/passwortLink');
+
+    // Link aus „Passwort vergessen?“, den iOS/Android direkt in der App öffnet: anmelden, dann Formular
+    const uebernimmPasswortLink = async (rawUrl: string): Promise<boolean> => {
+      const daten = passwortLinkDaten(rawUrl);
+      if (!daten) return false;
+      const { supabase } = await import('@/lib/supabase');
+      const { error } = await supabase.auth.setSession({ access_token: daten.accessToken, refresh_token: daten.refreshToken });
+      if (error) console.warn('[deepLink] Passwort-Link nicht übernommen:', error.message);
+      else merkePasswortLink();
+      return true;
+    };
     const verarbeite = async (rawUrl: string) => {
       if (await uebernimmOAuthRueckkehr(rawUrl)) return;
+      if (await uebernimmPasswortLink(rawUrl)) {
+        window.history.pushState({}, '', PASSWORT_SEITE);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        return;
+      }
       handleUrl(rawUrl);
     };
 

@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { ausschnittKorrekturEinrichten } from './hooks/useTastatur'
+import { PASSWORT_SEITE, merkePasswortLink, passwortLinkDaten } from './lib/passwortLink'
 
 // Fuer die Selbstheilung in index.html: Das Hauptskript ist angelaufen.
 (window as unknown as { __LERNZEIT_BOOT__?: boolean }).__LERNZEIT_BOOT__ = true;
@@ -21,6 +22,17 @@ window.addEventListener('vite:preloadError', (event) => {
 // iOS: Nach dem Tippen blieb der Ausschnitt manchmal verschoben, die Seite
 // liess sich nicht mehr bis oben scrollen (Rueckmeldung 04.10.2026).
 ausschnittKorrekturEinrichten();
+
+// Link aus „Passwort vergessen?“: immer zum Formular, auch wenn er auf der Startseite
+// landet (aeltere App-Fassungen). Vor dem Supabase-Client, der die Angaben verbraucht.
+try {
+  if (passwortLinkDaten(window.location.href)) {
+    merkePasswortLink();
+    if (window.location.pathname !== PASSWORT_SEITE) {
+      window.history.replaceState(null, '', `${PASSWORT_SEITE}${window.location.hash}`);
+    }
+  }
+} catch { /* ignore */ }
 
 // Capture ?ref=CODE early and persist in localStorage (30 days)
 try {

@@ -262,6 +262,9 @@ Supabase-Secrets gelöscht werden.
   Registrieren dort (23.10.2026, `InDerAppRegistrieren` in `AuthForm`): ganz oben „In der App registrieren“ (iPhone
   App Store, Android Google Play mit `utm_source=meta_iab`, Stelle `anmeldung_iab`), darunter E-Mail, Apple zuletzt;
   kein Google-Knopf. Beim Anmelden weiter der Hinweis statt Google.
+- „Passwort vergessen?“ (26.12.2026): In den Apps nie `window.location.origin` an Supabase geben (`capacitor://localhost`, Android
+  `https://localhost` → Link landet auf der Startseite). `lib/passwortLink.ts` merkt den Link vor dem Supabase-Client (main.tsx,
+  deepLinkHandler) und führt immer nach `/reset-password`. Test: `npm run build && npm run test:passwort-link`.
 
 ## LernZeit-Handysperre (Stand 22.10.2026)
 

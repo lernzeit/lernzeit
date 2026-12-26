@@ -38,6 +38,7 @@ const antwort = await laden('src/lib/antwortVergleich.ts');
 const kategorien = await laden('src/lib/category.ts');
 const vorlesenText = await laden('src/lib/vorlesenText.ts');
 const pruefung = await laden('src/lib/anmeldePruefung.ts');
+const passwortLink = await laden('src/lib/passwortLink.ts');
 const kiStatus = await laden('src/lib/kiStatus.ts');
 const sql = await readFile('supabase/migrations/20261011200000_klecksi_reise.sql', 'utf8');
 // Neuere Fassungen von avatar_preis und sticker_waehlen, Adventskalender
@@ -330,6 +331,18 @@ pruefe('Vorlesen: Aufgabe mit Antworten', vorlesenText.aufgabeZumVorlesen('Wie v
     ['error', '1 von 2 Aufrufen erfolgreich: Fehler 500'], ['online', 'Der letzte Aufruf hat geklappt'],
     ['unbekannt', 'Keine Aufrufe in den letzten 30 Tagen']]);
   pruefe('KI-Status: Antwortzeit nur aus geklappten Aufrufen', kiStatus.kiStand([auf(false, 402, 80), auf(true, 200, 900)]).responseTime, 900);
+}
+
+{ // Link aus „Passwort vergessen?“
+  const d = (u) => passwortLink.passwortLinkDaten(u);
+  pruefe('Passwort-Link: nur mit Zugangsdaten und type=recovery', [
+    d('https://lernzeit.app/#access_token=a&refresh_token=b&type=recovery'), d('https://lernzeit.app/#access_token=a&refresh_token=b&type=signup'),
+    d('https://lernzeit.app/reset-password#error=access_denied'), d('https://lernzeit.app/reset-password'),
+  ], [{ accessToken: 'a', refreshToken: 'b' }, null, null, null]);
+  const vorher = passwortLink.passwortLinkOffen(5_000); passwortLink.merkePasswortLink(5_000);
+  const offen = passwortLink.passwortLinkOffen(6_000), alt = passwortLink.passwortLinkOffen(3_700_000);
+  passwortLink.vergissPasswortLink();
+  pruefe('Passwort-Link: eine Stunde offen, danach und nach dem Ändern zu', [vorher, offen, alt, passwortLink.passwortLinkOffen(6_000)], [false, true, false, false]);
 }
 
 if (fehler) { console.error(`${fehler} Fehler`); process.exit(1); }

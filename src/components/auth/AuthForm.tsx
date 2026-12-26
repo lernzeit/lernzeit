@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
 import { istNativeApp, oauthImAppBrowser } from '@/services/nativeOAuth';
+import { PASSWORT_LINK_ZIEL, PASSWORT_SEITE } from '@/lib/passwortLink';
 import { googleDirekterWeg, googleImAppBrowserGesperrt, googleNativ, googleWebAbschliessen, googleWebStarten } from '@/services/googleAnmeldung';
 import { track, trackFireAndForget } from '@/lib/analytics';
 import { translateError } from '@/utils/errorMessages';
@@ -458,7 +459,8 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
       const tokenToUse = await resolveCaptchaToken();
       if (tokenToUse === null) { setLoading(false); return; }
       const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        // In der App ist die eigene Adresse capacitor://localhost; Supabase schickt dann auf die Startseite
+        redirectTo: istNativeApp() ? PASSWORT_LINK_ZIEL : `${window.location.origin}${PASSWORT_SEITE}`,
         ...(typeof tokenToUse === 'string' ? { captchaToken: tokenToUse } : {}),
       });
       if (error) throw error;

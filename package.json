@@ -23,6 +23,7 @@
     "test:streak": "node scripts/test-streak.mjs",
     "test:werbemessung": "node scripts/test-werbemessung.mjs",
     "test:premium-sperre": "node scripts/test-premium-sperre.mjs",
+    "test:passwort-link": "node scripts/test-passwort-link.mjs",
     "test:lernplan": "node scripts/test-lernplan.mjs",
     "test:reise": "node scripts/test-reise.mjs",
     "test:kaufaussicht": "node scripts/test-kaufaussicht.mjs",

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
+import { passwortLinkOffen, vergissPasswortLink } from '@/lib/passwortLink';
 import { translateError } from '@/utils/errorMessages';
 import { Lock, BookOpen, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -14,7 +15,7 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [isRecovery, setIsRecovery] = useState(false);
+  const [isRecovery, setIsRecovery] = useState(passwortLinkOffen);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -26,13 +27,14 @@ export default function ResetPassword() {
       }
     });
 
-    // Also check hash for type=recovery
-    const hash = window.location.hash;
-    if (hash.includes('type=recovery')) {
-      setIsRecovery(true);
-    }
+    // In der App kann der Link ankommen, während diese Seite schon offen ist
+    const beimWechsel = () => setIsRecovery(passwortLinkOffen());
+    window.addEventListener('popstate', beimWechsel);
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener('popstate', beimWechsel);
+    };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,6 +53,7 @@ export default function ResetPassword() {
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
+      vergissPasswortLink();
       setSuccess(true);
       toast({ title: 'Passwort geändert!', description: 'Du wirst gleich weitergeleitet.' });
       setTimeout(() => navigate('/'), 2000);
