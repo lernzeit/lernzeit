@@ -185,6 +185,12 @@ workflows:
           grep -q 'LernzeitScreenTime' ios/App/CapApp-SPM/Package.swift \
             || { echo "ERROR: Bildschirmzeit-Plugin fehlt in ios/App/CapApp-SPM/Package.swift."; exit 1; }
 
+          # OneSignal bringt erst in neueren Fassungen (geprueft: 5.6.1) ein eigenes
+          # Package.swift samt SDK mit. Mit 5.3.6 brach der Archiv-Schritt ab
+          # ("OneSignalLiveActivities-Swift.h file not found", Befund 26.12.2026).
+          grep -q 'OneSignal-XCFramework' node_modules/onesignal-cordova-plugin/Package.swift \
+            || { echo "ERROR: onesignal-cordova-plugin ohne Package.swift/SDK, Version in package-lock.json pruefen."; exit 1; }
+
           # Google-Anmeldung (06.10.2026): Das Plugin darf das Facebook-SDK nicht
           # mitbringen (Kinder-App, Datenschutz). Der Hook beim Sync kommentiert
           # es in seinem Package.swift aus; sonst lieber hier abbrechen.

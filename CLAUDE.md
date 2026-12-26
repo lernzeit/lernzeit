@@ -30,6 +30,7 @@ Folgen daraus:
   `Info.plist`, Entitlements oder Projektdatei gehören deshalb in die Patch-
   Schritte von `codemagic.yaml`, nicht in den Ordner `ios/`.
 - Der iOS-Build nutzt seit 26.12.2026 `npm ci` (Versionen aus `package-lock.json`), nie `@latest`: Capacitor 9 brach den Build ab.
+  Native Pakete im Lockfile = Stand vom 24.10.2026 (iOS 2.1.1); OneSignal nie unter 5.6.1 (vorher ohne `Package.swift`, iOS-Build bricht ab).
   Neue Capacitor-Hauptversion = eigene Aufgabe (core, cli, ios, android und alle Plugins zusammen, danach Gerätetest).
 - Web-Änderungen erreichen die Apps erst mit einem neuen App-Build — die Apps
   enthalten den Web-Teil fest eingebaut.
