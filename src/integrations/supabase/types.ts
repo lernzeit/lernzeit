@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.3 (519615d)"
+    PostgrestVersion: "12.2.3"
   }
   public: {
     Tables: {
@@ -24,6 +24,7 @@ export type Database = {
           plattform: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           anlass: string
           created_at?: string
@@ -57,6 +58,7 @@ export type Database = {
           reward_minutes: number
           type: Database["public"]["Enums"]["achievement_type"]
         }
+        ComputedFields: never
         Insert: {
           category: Database["public"]["Enums"]["achievement_category"]
           color?: string
@@ -106,6 +108,7 @@ export type Database = {
           utm_term: string | null
           wbraid: string | null
         }
+        ComputedFields: never
         Insert: {
           anonymous_id?: string | null
           converted_at?: string | null
@@ -160,6 +163,7 @@ export type Database = {
           tags_enabled: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           monthly_cap_eur?: number
@@ -176,6 +180,53 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_testkonten: {
+        Row: {
+          markiert_am: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          markiert_am?: string
+          user_id: string
+        }
+        Update: {
+          markiert_am?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ads_agent_logs: {
+        Row: {
+          command: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          level: string
+          message: string
+          platform: string
+        }
+        ComputedFields: never
+        Insert: {
+          command: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          level?: string
+          message: string
+          platform?: string
+        }
+        Update: {
+          command?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          level?: string
+          message?: string
+          platform?: string
+        }
+        Relationships: []
+      }
       advent_tueren: {
         Row: {
           art: string
@@ -187,6 +238,7 @@ export type Database = {
           sticker: string | null
           tag: number
         }
+        ComputedFields: never
         Insert: {
           art?: string
           avatar?: string | null
@@ -209,80 +261,36 @@ export type Database = {
         }
         Relationships: []
       }
-      admin_testkonten: {
-        Row: {
-          markiert_am: string
-          user_id: string
-        }
-        Insert: {
-          markiert_am?: string
-          user_id: string
-        }
-        Update: {
-          markiert_am?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      ads_agent_logs: {
-        Row: {
-          command: string
-          created_at: string
-          details: Json
-          id: string
-          level: string
-          message: string
-          platform: string
-        }
-        Insert: {
-          command: string
-          created_at?: string
-          details?: Json
-          id?: string
-          level?: string
-          message: string
-          platform?: string
-        }
-        Update: {
-          command?: string
-          created_at?: string
-          details?: Json
-          id?: string
-          level?: string
-          message?: string
-          platform?: string
-        }
-        Relationships: []
-      }
       ai_model_config: {
         Row: {
           created_at: string
           deprecation_date: string | null
           display_name: string
-          fallback_models: Json
+          fallback_models: NonNullable<Json>
           id: string
           is_active: boolean
           max_output_tokens: number | null
           notes: string | null
           primary_model: string
-          provider_order: Json
+          provider_order: NonNullable<Json>
           provider_routing: Json | null
           temperature: number | null
           thinking_level: string | null
           updated_at: string
           use_case: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deprecation_date?: string | null
           display_name: string
-          fallback_models?: Json
+          fallback_models?: NonNullable<Json>
           id?: string
           is_active?: boolean
           max_output_tokens?: number | null
           notes?: string | null
           primary_model: string
-          provider_order?: Json
+          provider_order?: NonNullable<Json>
           provider_routing?: Json | null
           temperature?: number | null
           thinking_level?: string | null
@@ -293,13 +301,13 @@ export type Database = {
           created_at?: string
           deprecation_date?: string | null
           display_name?: string
-          fallback_models?: Json
+          fallback_models?: NonNullable<Json>
           id?: string
           is_active?: boolean
           max_output_tokens?: number | null
           notes?: string | null
           primary_model?: string
-          provider_order?: Json
+          provider_order?: NonNullable<Json>
           provider_routing?: Json | null
           temperature?: number | null
           thinking_level?: string | null
@@ -330,6 +338,7 @@ export type Database = {
           ttft_ms: number | null
           use_case: string
         }
+        ComputedFields: never
         Insert: {
           aborted?: boolean
           cache_hit?: boolean
@@ -381,7 +390,7 @@ export type Database = {
           new_model: string | null
           previous_model: string | null
           reason: string | null
-          results: Json
+          results: NonNullable<Json>
           run_at: string
           triggered_by: string
           use_case: string
@@ -389,13 +398,14 @@ export type Database = {
           winner_provider: string | null
           winner_score: number | null
         }
+        ComputedFields: never
         Insert: {
           applied?: boolean
           id?: string
           new_model?: string | null
           previous_model?: string | null
           reason?: string | null
-          results?: Json
+          results?: NonNullable<Json>
           run_at?: string
           triggered_by?: string
           use_case: string
@@ -409,7 +419,7 @@ export type Database = {
           new_model?: string | null
           previous_model?: string | null
           reason?: string | null
-          results?: Json
+          results?: NonNullable<Json>
           run_at?: string
           triggered_by?: string
           use_case?: string
@@ -422,7 +432,7 @@ export type Database = {
       ai_question_cache: {
         Row: {
           category: string
-          correct_answer: Json
+          correct_answer: NonNullable<Json>
           created_at: string
           difficulty: string
           grade: number
@@ -441,9 +451,10 @@ export type Database = {
           task: string | null
           times_served: number
         }
+        ComputedFields: never
         Insert: {
           category?: string
-          correct_answer: Json
+          correct_answer: NonNullable<Json>
           created_at?: string
           difficulty: string
           grade: number
@@ -464,7 +475,7 @@ export type Database = {
         }
         Update: {
           category?: string
-          correct_answer?: Json
+          correct_answer?: NonNullable<Json>
           created_at?: string
           difficulty?: string
           grade?: number
@@ -494,7 +505,7 @@ export type Database = {
           id: string
           page_path: string | null
           platform: string | null
-          properties: Json
+          properties: NonNullable<Json>
           referrer: string | null
           user_id: string | null
           utm_campaign: string | null
@@ -503,6 +514,7 @@ export type Database = {
           utm_source: string | null
           utm_term: string | null
         }
+        ComputedFields: never
         Insert: {
           anonymous_id?: string | null
           created_at?: string
@@ -511,7 +523,7 @@ export type Database = {
           id?: string
           page_path?: string | null
           platform?: string | null
-          properties?: Json
+          properties?: NonNullable<Json>
           referrer?: string | null
           user_id?: string | null
           utm_campaign?: string | null
@@ -528,7 +540,7 @@ export type Database = {
           id?: string
           page_path?: string | null
           platform?: string | null
-          properties?: Json
+          properties?: NonNullable<Json>
           referrer?: string | null
           user_id?: string | null
           utm_campaign?: string | null
@@ -546,6 +558,7 @@ export type Database = {
           last_run_year: number
           note: string | null
         }
+        ComputedFields: never
         Insert: {
           job_name: string
           last_run_at?: string
@@ -577,6 +590,7 @@ export type Database = {
           verdict: string
           verified_correct_answer: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted: boolean
           created_at?: string
@@ -618,50 +632,51 @@ export type Database = {
           child_id: string
           created_at: string
           english_seconds_per_task: number
+          freiminuten_wochenende: number | null
+          french_seconds_per_task: number
           geography_seconds_per_task: number
           german_seconds_per_task: number
           history_seconds_per_task: number
           id: string
-          french_seconds_per_task: number
           latin_seconds_per_task: number
           math_seconds_per_task: number
           parent_id: string
           physics_seconds_per_task: number
+          reise_bonus_minuten: number
+          ruhezeit_bis: number | null
+          ruhezeit_von: number | null
           science_seconds_per_task: number
           screen_time_auto_release: boolean
           screen_time_base_minutes: number
-          ruhezeit_bis: number | null
-          freiminuten_wochenende: number | null
-          reise_bonus_minuten: number
-          ruhezeit_von: number | null
           screen_time_managed: boolean
           screen_time_unlock_mode: string
           updated_at: string
           weekday_max_minutes: number
           weekend_max_minutes: number
         }
+        ComputedFields: never
         Insert: {
           biology_seconds_per_task?: number
           chemistry_seconds_per_task?: number
           child_id: string
           created_at?: string
           english_seconds_per_task?: number
+          freiminuten_wochenende?: number | null
+          french_seconds_per_task?: number
           geography_seconds_per_task?: number
           german_seconds_per_task?: number
           history_seconds_per_task?: number
           id?: string
-          french_seconds_per_task?: number
           latin_seconds_per_task?: number
           math_seconds_per_task?: number
           parent_id: string
           physics_seconds_per_task?: number
+          reise_bonus_minuten?: number
+          ruhezeit_bis?: number | null
+          ruhezeit_von?: number | null
           science_seconds_per_task?: number
           screen_time_auto_release?: boolean
           screen_time_base_minutes?: number
-          ruhezeit_bis?: number | null
-          freiminuten_wochenende?: number | null
-          reise_bonus_minuten?: number
-          ruhezeit_von?: number | null
           screen_time_managed?: boolean
           screen_time_unlock_mode?: string
           updated_at?: string
@@ -674,22 +689,22 @@ export type Database = {
           child_id?: string
           created_at?: string
           english_seconds_per_task?: number
+          freiminuten_wochenende?: number | null
+          french_seconds_per_task?: number
           geography_seconds_per_task?: number
           german_seconds_per_task?: number
           history_seconds_per_task?: number
           id?: string
-          french_seconds_per_task?: number
           latin_seconds_per_task?: number
           math_seconds_per_task?: number
           parent_id?: string
           physics_seconds_per_task?: number
+          reise_bonus_minuten?: number
+          ruhezeit_bis?: number | null
+          ruhezeit_von?: number | null
           science_seconds_per_task?: number
           screen_time_auto_release?: boolean
           screen_time_base_minutes?: number
-          ruhezeit_bis?: number | null
-          freiminuten_wochenende?: number | null
-          reise_bonus_minuten?: number
-          ruhezeit_von?: number | null
           screen_time_managed?: boolean
           screen_time_unlock_mode?: string
           updated_at?: string
@@ -709,6 +724,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           child_id: string
           created_at?: string
@@ -734,7 +750,7 @@ export type Database = {
       daily_challenges: {
         Row: {
           challenge_date: string
-          challenge_params: Json
+          challenge_params: NonNullable<Json>
           challenge_type: string
           completed_at: string | null
           created_at: string
@@ -743,9 +759,10 @@ export type Database = {
           reward_minutes: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           challenge_date?: string
-          challenge_params?: Json
+          challenge_params?: NonNullable<Json>
           challenge_type: string
           completed_at?: string | null
           created_at?: string
@@ -756,7 +773,7 @@ export type Database = {
         }
         Update: {
           challenge_date?: string
-          challenge_params?: Json
+          challenge_params?: NonNullable<Json>
           challenge_type?: string
           completed_at?: string | null
           created_at?: string
@@ -777,6 +794,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -797,6 +815,22 @@ export type Database = {
         }
         Relationships: []
       }
+      eltern_fragen_push: {
+        Row: {
+          child_id: string
+          gesendet_am: string
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          gesendet_am: string
+        }
+        Update: {
+          child_id?: string
+          gesendet_am?: string
+        }
+        Relationships: []
+      }
       feature_idea_comments: {
         Row: {
           content: string
@@ -807,6 +841,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -840,16 +875,17 @@ export type Database = {
           created_at: string
           id: string
           idea_id: string
-          payload: Json
+          payload: NonNullable<Json>
           read_at: string | null
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           idea_id: string
-          payload?: Json
+          payload?: NonNullable<Json>
           read_at?: string | null
           type: string
           user_id: string
@@ -858,7 +894,7 @@ export type Database = {
           created_at?: string
           id?: string
           idea_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           read_at?: string | null
           type?: string
           user_id?: string
@@ -880,6 +916,7 @@ export type Database = {
           idea_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -917,6 +954,7 @@ export type Database = {
           user_id: string
           vote_count: number
         }
+        ComputedFields: never
         Insert: {
           category?: string
           comment_count?: number
@@ -955,6 +993,52 @@ export type Database = {
           },
         ]
       }
+      feedback_analyse_laeufe: {
+        Row: {
+          ausloeser: string
+          beendet_am: string | null
+          deaktiviert: number
+          feedback_anzahl: number
+          geaendert: number
+          gestartet_am: string
+          id: string
+          meldung: string | null
+          neu: number
+          regeln_nachher: number | null
+          regeln_vorher: number | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          ausloeser?: string
+          beendet_am?: string | null
+          deaktiviert?: number
+          feedback_anzahl?: number
+          geaendert?: number
+          gestartet_am?: string
+          id?: string
+          meldung?: string | null
+          neu?: number
+          regeln_nachher?: number | null
+          regeln_vorher?: number | null
+          status?: string
+        }
+        Update: {
+          ausloeser?: string
+          beendet_am?: string | null
+          deaktiviert?: number
+          feedback_anzahl?: number
+          geaendert?: number
+          gestartet_am?: string
+          id?: string
+          meldung?: string | null
+          neu?: number
+          regeln_nachher?: number | null
+          regeln_vorher?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
       game_sessions: {
         Row: {
           category: string | null
@@ -972,6 +1056,7 @@ export type Database = {
           total_questions: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           correct_answers?: number
@@ -1021,6 +1106,202 @@ export type Database = {
           },
         ]
       }
+      geraet_freigaben: {
+        Row: {
+          beantwortet_am: string | null
+          beantwortet_von: string | null
+          child_id: string
+          created_at: string
+          id: string
+          status: string
+          zweck: string
+        }
+        ComputedFields: never
+        Insert: {
+          beantwortet_am?: string | null
+          beantwortet_von?: string | null
+          child_id: string
+          created_at?: string
+          id?: string
+          status?: string
+          zweck: string
+        }
+        Update: {
+          beantwortet_am?: string | null
+          beantwortet_von?: string | null
+          child_id?: string
+          created_at?: string
+          id?: string
+          status?: string
+          zweck?: string
+        }
+        Relationships: []
+      }
+      handysperre_freigaben: {
+        Row: {
+          child_id: string
+          created_at: string
+          notiz: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          created_at?: string
+          notiz?: string | null
+        }
+        Update: {
+          child_id?: string
+          created_at?: string
+          notiz?: string | null
+        }
+        Relationships: []
+      }
+      handysperre_wechsel: {
+        Row: {
+          an: boolean
+          app_stand: number | null
+          child_id: string
+          grund: Json | null
+          id: number
+          zeit: string
+        }
+        ComputedFields: never
+        Insert: {
+          an: boolean
+          app_stand?: number | null
+          child_id: string
+          grund?: Json | null
+          id?: never
+          zeit?: string
+        }
+        Update: {
+          an?: boolean
+          app_stand?: number | null
+          child_id?: string
+          grund?: Json | null
+          id?: never
+          zeit?: string
+        }
+        Relationships: []
+      }
+      handyzeit_extra: {
+        Row: {
+          child_id: string
+          created_at: string
+          gegeben_von: string | null
+          id: string
+          minuten: number
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          created_at?: string
+          gegeben_von?: string | null
+          id?: string
+          minuten: number
+        }
+        Update: {
+          child_id?: string
+          created_at?: string
+          gegeben_von?: string | null
+          id?: string
+          minuten?: number
+        }
+        Relationships: []
+      }
+      handyzeit_stand: {
+        Row: {
+          aktualisiert: string
+          aufgebraucht: boolean
+          budget: number | null
+          child_id: string
+          genutzt: number
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          aktualisiert?: string
+          aufgebraucht?: boolean
+          budget?: number | null
+          child_id: string
+          genutzt?: number
+          tag: string
+        }
+        Update: {
+          aktualisiert?: string
+          aufgebraucht?: boolean
+          budget?: number | null
+          child_id?: string
+          genutzt?: number
+          tag?: string
+        }
+        Relationships: []
+      }
+      handyzeit_tage: {
+        Row: {
+          aktualisiert: string
+          aufgebraucht: boolean
+          budget: number | null
+          child_id: string
+          genutzt: number
+          platz: number
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          aktualisiert?: string
+          aufgebraucht?: boolean
+          budget?: number | null
+          child_id: string
+          genutzt?: number
+          platz: number
+          tag: string
+        }
+        Update: {
+          aktualisiert?: string
+          aufgebraucht?: boolean
+          budget?: number | null
+          child_id?: string
+          genutzt?: number
+          platz?: number
+          tag?: string
+        }
+        Relationships: []
+      }
+      inhalt_meldungen: {
+        Row: {
+          art: string
+          bezug_id: string | null
+          created_at: string
+          id: string
+          inhalt: string
+          kontext: string | null
+          melder_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          art: string
+          bezug_id?: string | null
+          created_at?: string
+          id?: string
+          inhalt: string
+          kontext?: string | null
+          melder_id: string
+          status?: string
+        }
+        Update: {
+          art?: string
+          bezug_id?: string | null
+          created_at?: string
+          id?: string
+          inhalt?: string
+          kontext?: string | null
+          melder_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       invitation_codes: {
         Row: {
           child_id: string | null
@@ -1033,6 +1314,7 @@ export type Database = {
           parent_id: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           child_id?: string | null
           code: string
@@ -1072,186 +1354,6 @@ export type Database = {
           },
         ]
       }
-      geraet_freigaben: {
-        Row: {
-          beantwortet_am: string | null
-          beantwortet_von: string | null
-          child_id: string
-          created_at: string
-          id: string
-          status: string
-          zweck: string
-        }
-        Insert: {
-          beantwortet_am?: string | null
-          beantwortet_von?: string | null
-          child_id: string
-          created_at?: string
-          id?: string
-          status?: string
-          zweck: string
-        }
-        Update: {
-          beantwortet_am?: string | null
-          beantwortet_von?: string | null
-          child_id?: string
-          created_at?: string
-          id?: string
-          status?: string
-          zweck?: string
-        }
-        Relationships: []
-      }
-      handyzeit_extra: {
-        Row: {
-          child_id: string
-          created_at: string
-          gegeben_von: string | null
-          id: string
-          minuten: number
-        }
-        Insert: {
-          child_id: string
-          created_at?: string
-          gegeben_von?: string | null
-          id?: string
-          minuten: number
-        }
-        Update: {
-          child_id?: string
-          created_at?: string
-          gegeben_von?: string | null
-          id?: string
-          minuten?: number
-        }
-        Relationships: []
-      }
-      handyzeit_stand: {
-        Row: {
-          aktualisiert: string
-          aufgebraucht: boolean
-          budget: number | null
-          child_id: string
-          genutzt: number
-          tag: string
-        }
-        Insert: {
-          aktualisiert?: string
-          aufgebraucht?: boolean
-          budget?: number | null
-          child_id: string
-          genutzt?: number
-          tag: string
-        }
-        Update: {
-          aktualisiert?: string
-          aufgebraucht?: boolean
-          budget?: number | null
-          child_id?: string
-          genutzt?: number
-          tag?: string
-        }
-        Relationships: []
-      }
-      handyzeit_tage: {
-        Row: {
-          aktualisiert: string
-          aufgebraucht: boolean
-          budget: number | null
-          child_id: string
-          genutzt: number
-          platz: number
-          tag: string
-        }
-        Insert: {
-          aktualisiert?: string
-          aufgebraucht?: boolean
-          budget?: number | null
-          child_id: string
-          genutzt?: number
-          platz: number
-          tag: string
-        }
-        Update: {
-          aktualisiert?: string
-          aufgebraucht?: boolean
-          budget?: number | null
-          child_id?: string
-          genutzt?: number
-          platz?: number
-          tag?: string
-        }
-        Relationships: []
-      }
-      notfall_entsperrungen: {
-        Row: {
-          child_id: string
-          created_at: string
-          genutzt_am: string
-          id: string
-          minuten: number | null
-          zweck: string
-        }
-        Insert: {
-          child_id: string
-          created_at?: string
-          genutzt_am?: string
-          id?: string
-          minuten?: number | null
-          zweck: string
-        }
-        Update: {
-          child_id?: string
-          created_at?: string
-          genutzt_am?: string
-          id?: string
-          minuten?: number | null
-          zweck?: string
-        }
-        Relationships: []
-      }
-      handysperre_freigaben: {
-        Row: {
-          child_id: string
-          created_at: string
-          notiz: string | null
-        }
-        Insert: {
-          child_id: string
-          created_at?: string
-          notiz?: string | null
-        }
-        Update: {
-          child_id?: string
-          created_at?: string
-          notiz?: string | null
-        }
-        Relationships: []
-      }
-      kind_hefte: {
-        Row: {
-          child_id: string
-          fach: string
-          farbe: string
-          sticker: Json
-          updated_at: string
-        }
-        Insert: {
-          child_id: string
-          fach: string
-          farbe?: string
-          sticker?: Json
-          updated_at?: string
-        }
-        Update: {
-          child_id?: string
-          fach?: string
-          farbe?: string
-          sticker?: Json
-          updated_at?: string
-        }
-        Relationships: []
-      }
       kind_freigeschaltet: {
         Row: {
           art: string
@@ -1259,6 +1361,7 @@ export type Database = {
           created_at: string
           ding: string
         }
+        ComputedFields: never
         Insert: {
           art: string
           child_id: string
@@ -1273,6 +1376,31 @@ export type Database = {
         }
         Relationships: []
       }
+      kind_hefte: {
+        Row: {
+          child_id: string
+          fach: string
+          farbe: string
+          sticker: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          fach: string
+          farbe?: string
+          sticker?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          child_id?: string
+          fach?: string
+          farbe?: string
+          sticker?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       kind_reise_felder: {
         Row: {
           child_id: string
@@ -1283,6 +1411,7 @@ export type Database = {
           seite: number
           sitzung_id: string | null
         }
+        ComputedFields: never
         Insert: {
           child_id: string
           created_at?: string
@@ -1312,6 +1441,7 @@ export type Database = {
           fertig_am: string
           seite: number
         }
+        ComputedFields: never
         Insert: {
           bonus_minuten?: number
           bunt?: boolean
@@ -1334,22 +1464,31 @@ export type Database = {
         Row: {
           child_id: string
           created_at: string
-          ergebnis: Json
+          ergebnis: NonNullable<Json>
           sitzung_id: string
         }
+        ComputedFields: never
         Insert: {
           child_id: string
           created_at?: string
-          ergebnis: Json
+          ergebnis: NonNullable<Json>
           sitzung_id: string
         }
         Update: {
           child_id?: string
           created_at?: string
-          ergebnis?: Json
+          ergebnis?: NonNullable<Json>
           sitzung_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "kind_runden_belohnung_sitzung_id_fkey"
+            columns: ["sitzung_id"]
+            isOneToOne: true
+            referencedRelation: "game_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       kind_sticker: {
         Row: {
@@ -1360,6 +1499,7 @@ export type Database = {
           sitzung_id: string | null
           sticker: string
         }
+        ComputedFields: never
         Insert: {
           child_id: string
           created_at?: string
@@ -1388,6 +1528,7 @@ export type Database = {
           menge: number
           sitzung_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bezug?: string | null
           child_id: string
@@ -1418,13 +1559,14 @@ export type Database = {
           id: string
           lernstoff: string | null
           parent_id: string
-          plan_data: Json
+          plan_data: NonNullable<Json>
           status: string
           subject: string
           test_date: string | null
           topic: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           child_id: string
           child_name?: string
@@ -1434,7 +1576,7 @@ export type Database = {
           id?: string
           lernstoff?: string | null
           parent_id: string
-          plan_data?: Json
+          plan_data?: NonNullable<Json>
           status?: string
           subject: string
           test_date?: string | null
@@ -1450,7 +1592,7 @@ export type Database = {
           id?: string
           lernstoff?: string | null
           parent_id?: string
-          plan_data?: Json
+          plan_data?: NonNullable<Json>
           status?: string
           subject?: string
           test_date?: string | null
@@ -1472,6 +1614,7 @@ export type Database = {
           total_questions: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           correct_answers?: number
@@ -1497,6 +1640,51 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      mitteilung_schluessel: {
+        Row: {
+          aktion: string | null
+          art: string
+          benutzt_am: string | null
+          child_id: string
+          created_at: string
+          gueltig_bis: string
+          parent_id: string
+          request_id: string | null
+          schluessel_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          aktion?: string | null
+          art: string
+          benutzt_am?: string | null
+          child_id: string
+          created_at?: string
+          gueltig_bis: string
+          parent_id: string
+          request_id?: string | null
+          schluessel_hash: string
+        }
+        Update: {
+          aktion?: string | null
+          art?: string
+          benutzt_am?: string | null
+          child_id?: string
+          created_at?: string
+          gueltig_bis?: string
+          parent_id?: string
+          request_id?: string | null
+          schluessel_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mitteilung_schluessel_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "screen_time_requests"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       modell_vergleich: {
         Row: {
@@ -1525,6 +1713,7 @@ export type Database = {
           subject: string
           user_prompt: string | null
         }
+        ComputedFields: never
         Insert: {
           anbieter?: string | null
           category: string
@@ -1579,6 +1768,56 @@ export type Database = {
         }
         Relationships: []
       }
+      notfall_entsperrungen: {
+        Row: {
+          child_id: string
+          created_at: string
+          genutzt_am: string
+          id: string
+          minuten: number | null
+          zweck: string
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          created_at?: string
+          genutzt_am?: string
+          id?: string
+          minuten?: number | null
+          zweck: string
+        }
+        Update: {
+          child_id?: string
+          created_at?: string
+          genutzt_am?: string
+          id?: string
+          minuten?: number | null
+          zweck?: string
+        }
+        Relationships: []
+      }
+      notfall_schluessel: {
+        Row: {
+          ausgeliefert_am: string | null
+          child_id: string
+          created_at: string
+          schluessel: string
+        }
+        ComputedFields: never
+        Insert: {
+          ausgeliefert_am?: string | null
+          child_id: string
+          created_at?: string
+          schluessel?: string
+        }
+        Update: {
+          ausgeliefert_am?: string | null
+          child_id?: string
+          created_at?: string
+          schluessel?: string
+        }
+        Relationships: []
+      }
       parent_child_relationships: {
         Row: {
           child_id: string | null
@@ -1586,6 +1825,7 @@ export type Database = {
           id: string
           parent_id: string | null
         }
+        ComputedFields: never
         Insert: {
           child_id?: string | null
           created_at?: string | null
@@ -1630,6 +1870,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           app_version?: string | null
@@ -1667,6 +1908,7 @@ export type Database = {
           stage: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           sent_at?: string
@@ -1690,6 +1932,7 @@ export type Database = {
           source_ref: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1710,6 +1953,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          app_stand: number | null
           avatar_color: string | null
           avatar_id: string | null
           created_at: string | null
@@ -1718,8 +1962,8 @@ export type Database = {
           founding_family_at: string | null
           grade: number | null
           id: string
-          klecksi: string | null
           is_founding_family: boolean
+          klecksi: string | null
           last_platform: string | null
           last_platform_at: string | null
           last_rating_prompt_at: string | null
@@ -1732,7 +1976,9 @@ export type Database = {
           updated_at: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
+          app_stand?: number | null
           avatar_color?: string | null
           avatar_id?: string | null
           created_at?: string | null
@@ -1741,8 +1987,8 @@ export type Database = {
           founding_family_at?: string | null
           grade?: number | null
           id: string
-          klecksi?: string | null
           is_founding_family?: boolean
+          klecksi?: string | null
           last_platform?: string | null
           last_platform_at?: string | null
           last_rating_prompt_at?: string | null
@@ -1756,6 +2002,7 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          app_stand?: number | null
           avatar_color?: string | null
           avatar_id?: string | null
           created_at?: string | null
@@ -1764,8 +2011,8 @@ export type Database = {
           founding_family_at?: string | null
           grade?: number | null
           id?: string
-          klecksi?: string | null
           is_founding_family?: boolean
+          klecksi?: string | null
           last_platform?: string | null
           last_platform_at?: string | null
           last_rating_prompt_at?: string | null
@@ -1777,51 +2024,6 @@ export type Database = {
           role_locked?: boolean
           updated_at?: string | null
           username?: string | null
-        }
-        Relationships: []
-      }
-      feedback_analyse_laeufe: {
-        Row: {
-          id: string
-          gestartet_am: string
-          beendet_am: string | null
-          status: string
-          ausloeser: string
-          feedback_anzahl: number
-          regeln_vorher: number | null
-          regeln_nachher: number | null
-          neu: number
-          geaendert: number
-          deaktiviert: number
-          meldung: string | null
-        }
-        Insert: {
-          id?: string
-          gestartet_am?: string
-          beendet_am?: string | null
-          status?: string
-          ausloeser?: string
-          feedback_anzahl?: number
-          regeln_vorher?: number | null
-          regeln_nachher?: number | null
-          neu?: number
-          geaendert?: number
-          deaktiviert?: number
-          meldung?: string | null
-        }
-        Update: {
-          id?: string
-          gestartet_am?: string
-          beendet_am?: string | null
-          status?: string
-          ausloeser?: string
-          feedback_anzahl?: number
-          regeln_vorher?: number | null
-          regeln_nachher?: number | null
-          neu?: number
-          geaendert?: number
-          deaktiviert?: number
-          meldung?: string | null
         }
         Relationships: []
       }
@@ -1840,6 +2042,7 @@ export type Database = {
           source_feedback_ids: string[]
           subject: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deactivated_at?: string | null
@@ -1879,6 +2082,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1905,6 +2109,7 @@ export type Database = {
           theory_percentage: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           grade: number
           id?: string
@@ -1935,6 +2140,7 @@ export type Database = {
           template_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           analyzed_at?: string | null
           category: string
@@ -1969,6 +2175,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1987,6 +2194,7 @@ export type Database = {
           reached_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           milestone: number
           reached_at?: string
@@ -2010,6 +2218,7 @@ export type Database = {
           referrer_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           activated_at?: string | null
           blocked_reason?: string | null
@@ -2047,6 +2256,7 @@ export type Database = {
           umgebung: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ablauf_am?: string | null
           empfangen_am?: string
@@ -2079,7 +2289,7 @@ export type Database = {
       }
       review_queue: {
         Row: {
-          correct_answer: Json
+          correct_answer: NonNullable<Json>
           created_at: string
           grade: number
           hint: string | null
@@ -2096,8 +2306,9 @@ export type Database = {
           user_id: string
           was_reported: boolean
         }
+        ComputedFields: never
         Insert: {
-          correct_answer: Json
+          correct_answer: NonNullable<Json>
           created_at?: string
           grade: number
           hint?: string | null
@@ -2115,7 +2326,7 @@ export type Database = {
           was_reported?: boolean
         }
         Update: {
-          correct_answer?: Json
+          correct_answer?: NonNullable<Json>
           created_at?: string
           grade?: number
           hint?: string | null
@@ -2148,6 +2359,7 @@ export type Database = {
           responded_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           child_id: string
           created_at?: string
@@ -2187,6 +2399,7 @@ export type Database = {
           source: string
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           child_id: string
           created_at?: string
@@ -2228,6 +2441,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           art: string
           bezug?: string
@@ -2257,6 +2471,7 @@ export type Database = {
           created_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           attempted_at: string
           child_id: string
@@ -2277,6 +2492,7 @@ export type Database = {
           id: string
           origin_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2286,6 +2502,47 @@ export type Database = {
           created_at?: string
           id?: string
           origin_hash?: string
+        }
+        Relationships: []
+      }
+      sperre_anfrage_schluessel: {
+        Row: {
+          child_id: string
+          created_at: string
+          schluessel: string
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          created_at?: string
+          schluessel?: string
+        }
+        Update: {
+          child_id?: string
+          created_at?: string
+          schluessel?: string
+        }
+        Relationships: []
+      }
+      streak_meilensteine: {
+        Row: {
+          child_id: string
+          gesendet_am: string
+          id: string
+          streak: number
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          gesendet_am?: string
+          id?: string
+          streak: number
+        }
+        Update: {
+          child_id?: string
+          gesendet_am?: string
+          id?: string
+          streak?: number
         }
         Relationships: []
       }
@@ -2308,6 +2565,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bezahlt_seit?: string | null
           cancel_at?: string | null
@@ -2366,6 +2624,7 @@ export type Database = {
           text: string | null
           uid: number | null
         }
+        ComputedFields: never
         Insert: {
           aktion: string
           an?: string | null
@@ -2398,6 +2657,7 @@ export type Database = {
           max_uses: number
           uses: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -2424,6 +2684,7 @@ export type Database = {
           is_completed: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           achievement_id: string
           created_at?: string
@@ -2466,6 +2727,7 @@ export type Database = {
           user_id: string
           weaknesses: string[] | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string | null
@@ -2506,12 +2768,13 @@ export type Database = {
           session_type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           earned_at?: string
           id?: string
           minutes_earned?: number
-          minutes_remaining?: number | null
+          minutes_remaining?: never
           minutes_requested?: number
           session_id: string
           session_type: string
@@ -2522,7 +2785,7 @@ export type Database = {
           earned_at?: string
           id?: string
           minutes_earned?: number
-          minutes_remaining?: number | null
+          minutes_remaining?: never
           minutes_requested?: number
           session_id?: string
           session_type?: string
@@ -2537,6 +2800,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -2563,6 +2827,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2604,6 +2869,7 @@ export type Database = {
           vertrag: string
           zum: string | null
         }
+        ComputedFields: never
         Insert: {
           bearbeitet_am?: string | null
           bestaetigung_fehler?: string | null
@@ -2638,12 +2904,51 @@ export type Database = {
         }
         Relationships: []
       }
+      vorlesen_tag: {
+        Row: {
+          anzahl: number
+          tag: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          anzahl?: number
+          tag: string
+          user_id: string
+        }
+        Update: {
+          anzahl?: number
+          tag?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      werbe_conversions: {
+        Row: {
+          gemeldet_am: string
+          transaction_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          gemeldet_am?: string
+          transaction_id?: string
+          user_id: string
+        }
+        Update: {
+          gemeldet_am?: string
+          transaction_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       zz_claude_testfotos: {
         Row: {
           daten: string | null
           name: string | null
           teil: number | null
         }
+        ComputedFields: never
         Insert: {
           daten?: string | null
           name?: string | null
@@ -2671,6 +2976,7 @@ export type Database = {
           user_id: string | null
           zahlt: boolean | null
         }
+        ComputedFields: never
         Insert: {
           angemeldet_am?: string | null
           attribution_id?: string | null
@@ -2708,6 +3014,7 @@ export type Database = {
           plattform: string | null
           zahlende_abos: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -2770,7 +3077,7 @@ export type Database = {
         }[]
       }
       admin_nutzung_familien: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           abo_quelle: string
           abo_status: string
@@ -2827,6 +3134,33 @@ export type Database = {
         Args: { p_test: boolean; p_user: string }
         Returns: undefined
       }
+      advent_avatar: { Args: { p_tuer: number }; Returns: string }
+      advent_jahr: { Args: { p_tag: string }; Returns: number }
+      advent_offen_bis: { Args: { p_tag: string }; Returns: number }
+      advent_runde: {
+        Args: { p_gesamt: number; p_richtig: number; p_tag: number }
+        Returns: Json
+      }
+      advent_runde_werten: {
+        Args: {
+          p_gesamt: number
+          p_heute: string
+          p_kind: string
+          p_richtig: number
+          p_tag: number
+        }
+        Returns: Json
+      }
+      advent_sticker: { Args: { p_tuer: number }; Returns: string }
+      advent_ueberraschung: {
+        Args: { p_tuer: number }
+        Returns: {
+          art: string
+          ding: string
+          menge: number
+        }[]
+      }
+      app_stand_melden: { Args: { p_stand: number }; Returns: undefined }
       apply_premium_grant: {
         Args: {
           p_months: number
@@ -2837,6 +3171,7 @@ export type Database = {
         Returns: undefined
       }
       avatar_preis: { Args: { p_avatar: string }; Returns: number }
+      avatar_saison: { Args: { p_avatar: string }; Returns: string }
       cap_referral_grant: {
         Args: { p_requested: number; p_user_id: string }
         Returns: number
@@ -2854,26 +3189,34 @@ export type Database = {
         }[]
       }
       claim_base_time: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           expires_at: string
           minutes: number
           unlock_id: string
         }[]
       }
-      claim_facts: { Args: never; Returns: Json }
+      claim_facts: { Args: Record<PropertyKey, never>; Returns: Json }
       claim_invitation_code: {
         Args: { claiming_child_id: string; code_to_claim: string }
         Returns: Json
       }
-      cleanup_expired_codes: { Args: never; Returns: undefined }
-      geraet_freigabe_anfragen: { Args: { p_zweck: string }; Returns: string }
-      geraet_freigabe_beantworten: {
-        Args: { p_erlauben: boolean; p_id: string }
+      cleanup_expired_codes: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_expired_screen_time_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      extrazeit_geben: {
+        Args: { p_child: string; p_minuten: number }
         Returns: string
       }
-      cleanup_expired_screen_time_requests: { Args: never; Returns: undefined }
-      forget_ad_attribution: { Args: never; Returns: number }
+      forget_ad_attribution: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       funnel_report: {
         Args: { p_tage?: number }
         Returns: {
@@ -2889,8 +3232,16 @@ export type Database = {
           tag: string
         }[]
       }
-      generate_invitation_code: { Args: never; Returns: string }
+      generate_invitation_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       generate_referral_code: { Args: { p_user_id: string }; Returns: string }
+      geraet_freigabe_anfragen: { Args: { p_zweck: string }; Returns: string }
+      geraet_freigabe_beantworten: {
+        Args: { p_erlauben: boolean; p_id: string }
+        Returns: string
+      }
       get_ai_latency_summary: {
         Args: { p_days?: number }
         Returns: {
@@ -2923,7 +3274,7 @@ export type Database = {
         }[]
       }
       get_cache_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avg_times_served: number
           grade: number
@@ -2933,7 +3284,7 @@ export type Database = {
         }[]
       }
       get_children_platforms: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           child_id: string
           platform: string
@@ -2953,6 +3304,19 @@ export type Database = {
         }[]
       }
       get_email_by_username: { Args: { p_username: string }; Returns: string }
+      handysperre_stand_melden: {
+        Args: { ist_verwaltet: boolean; p_grund?: Json }
+        Returns: undefined
+      }
+      handyzeit_stand_melden: {
+        Args: {
+          p_aufgebraucht: boolean
+          p_budget: number
+          p_genutzt: number
+          p_tag: string
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -2960,38 +3324,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      sperre_anfrage_schluessel_holen: {
-        Args: never
-        Returns: string
-      }
-      app_stand_melden: {
-        Args: { p_stand: number }
-        Returns: undefined
-      }
-      extrazeit_geben: {
-        Args: { p_child: string; p_minuten: number }
-        Returns: string
-      }
-      handysperre_stand_melden: {
-        Args: { ist_verwaltet: boolean; p_grund?: Json }
-        Returns: undefined
-      }
-      handyzeit_stand_melden: {
-        Args: { p_aufgebraucht: boolean; p_budget: number; p_genutzt: number; p_tag: string }
-        Returns: undefined
-      }
-      notfall_melden: {
-        Args: { p_genutzt_am: string; p_minuten: number; p_zweck: string }
-        Returns: undefined
-      }
-      notfall_schluessel_holen: {
-        Args: never
-        Returns: string
-      }
-      notfallcode_anzeigen: {
-        Args: { p_child: string }
-        Returns: { code: string; gueltig_bis: string }[]
-      }
+      heute_berlin: { Args: Record<PropertyKey, never>; Returns: string }
       inhalt_melden: {
         Args: {
           p_art: string
@@ -3002,10 +3335,11 @@ export type Database = {
         Returns: boolean
       }
       is_premium: { Args: { user_id: string }; Returns: boolean }
+      ist_weihnachtszeit: { Args: { p_tag: string }; Returns: boolean }
       lernplan_starten: { Args: { p_plan_id: string }; Returns: string }
       link_referral: { Args: { p_code: string }; Returns: Json }
       lz_nutzung_familien: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           abo_quelle: string
           abo_status: string
@@ -3055,20 +3389,50 @@ export type Database = {
         }[]
       }
       lz_testkonten: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           grund: string
           user_id: string
         }[]
+      }
+      mit_tinte_freischalten: {
+        Args: { p_art: string; p_ding: string }
+        Returns: Json
+      }
+      notfall_melden: {
+        Args: { p_genutzt_am: string; p_minuten: number; p_zweck: string }
+        Returns: undefined
+      }
+      notfall_schluessel_holen: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      notfallcode_anzeigen: {
+        Args: { p_child: string }
+        Returns: {
+          code: string
+          gueltig_bis: string
+        }[]
+      }
+      notfallcode_berechnen: {
+        Args: { p_schluessel: string; p_zaehler: number }
+        Returns: string
       }
       produkt_cockpit: { Args: { p_namen?: boolean }; Returns: Json }
       produkt_cockpit_ab: {
         Args: { p_ab: string; p_namen: boolean }
         Returns: Json
       }
-      purge_ad_attribution: { Args: never; Returns: number }
-      purge_shield_attempts: { Args: never; Returns: number }
+      purge_ad_attribution: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_shield_attempts: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       revoke_unlock: { Args: { p_unlock_id: string }; Returns: undefined }
+      runde_belohnen: { Args: { p_sitzung: string }; Returns: Json }
       service_mail_auswahl: {
         Args: { p_einrichtung_ab?: string }
         Returns: {
@@ -3083,7 +3447,7 @@ export type Database = {
       }
       service_mail_kandidaten:
         | {
-            Args: never
+            Args: Record<PropertyKey, never>
             Returns: {
               art: string
               bezug: string
@@ -3108,12 +3472,6 @@ export type Database = {
         Args: { p_child_id: string; p_platform: string }
         Returns: undefined
       }
-      advent_runde: {
-        Args: { p_gesamt: number; p_richtig: number; p_tag: number }
-        Returns: Json
-      }
-      mit_tinte_freischalten: { Args: { p_art: string; p_ding: string }; Returns: Json }
-      runde_belohnen: { Args: { p_sitzung: string }; Returns: Json }
       set_own_platform: { Args: { p_platform: string }; Returns: undefined }
       set_screen_time_managed: {
         Args: { ist_verwaltet: boolean }
@@ -3123,12 +3481,19 @@ export type Database = {
         Args: { p_spalte: string; p_tabelle: string }
         Returns: string
       }
-      sticker_darf_waehlen: { Args: never; Returns: boolean }
-      sticker_sitzung: { Args: never; Returns: string }
-      sticker_vergeben: { Args: never; Returns: string }
+      sperre_anfrage_schluessel_holen: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      sticker_darf_waehlen: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      sticker_sitzung: { Args: Record<PropertyKey, never>; Returns: string }
+      sticker_vergeben: { Args: Record<PropertyKey, never>; Returns: string }
       sticker_waehlen: { Args: { p_sticker: string }; Returns: string }
-      tinte_stand: { Args: never; Returns: number }
-      trigger_grade_upgrade: { Args: never; Returns: Json }
+      tinte_stand: { Args: Record<PropertyKey, never>; Returns: number }
+      trigger_grade_upgrade: { Args: Record<PropertyKey, never>; Returns: Json }
       update_achievement_progress:
         | {
             Args: {
@@ -3149,20 +3514,27 @@ export type Database = {
             }
             Returns: Json
           }
-      werbe_conversion_beanspruchen: { Args: never; Returns: string }
+      vorlesen_zaehlen: {
+        Args: { p_grenze: number; p_user: string }
+        Returns: boolean
+      }
+      werbe_conversion_beanspruchen: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
     }
     Enums: {
       achievement_category:
         | "math"
         | "german"
         | "english"
+        | "french"
         | "geography"
         | "history"
         | "physics"
         | "biology"
         | "chemistry"
         | "latin"
-        | "french"
         | "general"
       achievement_type:
         | "questions_solved"
@@ -3336,13 +3708,13 @@ export const Constants = {
         "math",
         "german",
         "english",
+        "french",
         "geography",
         "history",
         "physics",
         "biology",
         "chemistry",
         "latin",
-        "french",
         "general",
       ],
       achievement_type: [
