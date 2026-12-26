@@ -110,10 +110,8 @@ export function ChildSettingsMenu({ user, profile, onSignOut, onBack, initialSec
         console.log('✅ Found parent relationships:', parentIds);
         
         // Load all parent profiles
-        const { data: parentProfiles, error: parentError } = await supabase
-          .from('profiles')
-          .select('id, name, role')
-          .in('id', parentIds);
+        // Nur Name und Rolle, nicht das ganze Profil (Push-Zeiten usw. gehen Kinder nichts an)
+        const { data: parentProfiles, error: parentError } = await supabase.rpc('eltern_namen');
 
         console.log('👨‍👩‍👧‍👦 Parent profiles query result:', { parentProfiles, parentError });
 

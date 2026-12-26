@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { erlaubterPreis } from "../_shared/stripe-preise.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,12 +24,6 @@ const resolveOrigin = (req: Request): string => {
   return ALLOWED_ORIGINS.includes(raw) ? raw : DEFAULT_ORIGIN;
 };
 
-const DEFAULT_MONTHLY_PRICE_ID = "price_1Ts1oYH54M7FMLTcAtI2CuNB";
-
-interface CheckoutBody {
-  price_id?: string;
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -47,20 +42,18 @@ serve(async (req) => {
     const { data } = await supabaseClient.auth.getUser(token);
     const user = data.user;
     if (!user?.email) throw new Error("User not authenticated or email not available");
-    logStep("User authenticated", { userId: user.id, email: user.email });
+    logStep("User authenticated", { userId: user.id });
 
-    let requestedPriceId: string | undefined;
-    try {
-      const body: CheckoutBody = await req.json();
-      requestedPriceId = body.price_id;
-    } catch {
-      // No body or invalid JSON – fall back to default monthly price
-      requestedPriceId = undefined;
+    // Ohne Angabe gilt der Monatspreis; fremde Preise werden abgelehnt.
+    const body = await req.json().catch(() => null);
+    const priceId = erlaubterPreis(body?.price_id);
+    if (!priceId) {
+      logStep("Price rejected");
+      return new Response(JSON.stringify({ error: "Dieses Abo gibt es nicht." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      });
     }
-
-    const priceId = requestedPriceId && requestedPriceId.startsWith("price_")
-      ? requestedPriceId
-      : DEFAULT_MONTHLY_PRICE_ID;
     logStep("Selected price", { priceId });
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {

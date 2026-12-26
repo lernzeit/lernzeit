@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     // Hole alle Profile von Kindern (role = 'child')
     const { data: childProfiles, error: fetchError } = await supabase
       .from('profiles')
-      .select('id, name, grade, role')
+      .select('id, grade')
       .eq('role', 'child')
       .not('grade', 'is', null)
 
@@ -77,13 +77,12 @@ Deno.serve(async (req) => {
     }
 
     let updatedCount = 0
-    const updates = []
 
     // Durchlaufe alle Kinderprofile und steigere die Klasse
     for (const child of childProfiles) {
       // Kinder in Klasse 12 bleiben in Klasse 12
       if (child.grade >= 12) {
-        console.log(`📚 ${child.name} bleibt in Klasse 12`)
+        console.log(`📚 Profil ${child.id} bleibt in der höchsten Klasse`)
         continue
       }
 
@@ -96,18 +95,11 @@ Deno.serve(async (req) => {
         .eq('id', child.id)
 
       if (updateError) {
-        console.error(`❌ Fehler beim Aktualisieren von ${child.name}:`, updateError)
+        console.error(`❌ Fehler beim Aktualisieren von Profil ${child.id}:`, updateError.message)
         continue
       }
 
-      console.log(`✅ ${child.name}: Klasse ${child.grade} → Klasse ${newGrade}`)
       updatedCount++
-      updates.push({
-        id: child.id,
-        name: child.name,
-        oldGrade: child.grade,
-        newGrade: newGrade
-      })
     }
 
     console.log(`🎉 Klassenwechsel abgeschlossen! ${updatedCount} Kinder aktualisiert.`)

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { anfrageBeantworten } from '../_shared/anfrage-beantworten.ts';
+import { htmlSicher, nameFuerMail } from '../_shared/mail-text.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -402,10 +403,13 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
     .eq('id', childId)
     .maybeSingle();
 
-  console.log(`Screen time request from ${childProfile?.name}: ${effectiveRequestedMinutes} minutes (Daily limit: ${dailyLimit}, Canonical available: ${canonicalAvailableMinutes}, Claimed today: ${totalClaimedToday})`);
+  console.log(`Screen time request ${request.id}: ${effectiveRequestedMinutes} minutes (Daily limit: ${dailyLimit}, Canonical available: ${canonicalAvailableMinutes}, Claimed today: ${totalClaimedToday})`);
 
   // Send email notification to parent
-  await sendParentNotification(supabase, parentId as string, childProfile?.name || 'Ihr Kind', effectiveRequestedMinutes, sanitizedMessage, request.id);
+  // Hoechstens 5 Mails am Tag; die Nachricht selbst steht nur in der App
+  if ((todayRequests?.length ?? 0) < 5) {
+    await sendParentNotification(supabase, parentId as string, nameFuerMail(childProfile?.name), effectiveRequestedMinutes, Boolean(sanitizedMessage), request.id);
+  }
 
   return new Response(JSON.stringify({ 
     success: true, 
@@ -512,7 +516,7 @@ async function sendParentNotification(
   parentId: string,
   childName: string,
   requestedMinutes: number,
-  message: string,
+  mitNachricht: boolean,
   requestId: string
 ) {
   try {
@@ -584,17 +588,14 @@ async function sendParentNotification(
     </div>
     <h1 style="font-size: 22px; font-weight: bold; color: hsl(240, 10%, 15%); margin: 24px 25px 12px; padding: 0;">Bildschirmzeit-Anfrage</h1>
     <p style="font-size: 15px; color: hsl(240, 5%, 45%); line-height: 1.6; margin: 0 25px 20px;">
-      <strong>${childName}</strong> hat fleißig gelernt und möchte Bildschirmzeit einlösen:
+      <strong>${htmlSicher(childName)}</strong> hat fleißig gelernt und möchte Bildschirmzeit einlösen:
     </p>
     <div style="background-color: #cffafe; border-radius: 12px; padding: 20px; text-align: center; margin: 0 25px 20px;">
       <div style="font-size: 48px; font-weight: bold; color: #0e7490;">${requestedMinutes}</div>
       <div style="color: #155e75; font-size: 14px;">Minuten angefragt</div>
     </div>
-    ${message ? `
-    <div style="background-color: #f3f4f6; border-radius: 12px; padding: 16px; margin: 0 25px 20px;">
-      <div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;">Nachricht von ${childName}:</div>
-      <div style="font-size: 14px; color: #374151;">"${message}"</div>
-    </div>` : ''}
+    ${mitNachricht ? `
+    <p style="font-size: 14px; color: #374151; margin: 0 25px 20px;">Dazu gibt es eine Nachricht. Du liest sie in der App.</p>` : ''}
     <div style="text-align: center; margin: 8px 25px 24px;">
       <a href="${approvalLink}" style="background-color: hsl(187, 85%, 53%); color: #ffffff; font-size: 15px; font-weight: 600; border-radius: 10px; padding: 14px 28px; text-decoration: none; display: inline-block;">
         In der App antworten
@@ -631,11 +632,12 @@ async function sendParentNotification(
       }),
     });
 
-    const responseBody = await oneSignalResponse.text();
+    // Antwort nur verwerfen: sie kann die Adresse enthalten und gehoert nicht ins Protokoll
+    await oneSignalResponse.body?.cancel();
     if (!oneSignalResponse.ok) {
-      console.error(`OneSignal Email API error [${oneSignalResponse.status}]: ${responseBody}`);
+      console.error(`OneSignal Email API error [${oneSignalResponse.status}] (parent ${parentId})`);
     } else {
-      console.log(`📧 Parent notification email sent via OneSignal → ${parentEmail}: ${responseBody}`);
+      console.log(`📧 Parent notification email sent via OneSignal (parent ${parentId})`);
     }
   } catch (error) {
     // Don't fail the request if email fails

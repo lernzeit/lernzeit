@@ -17,7 +17,6 @@ type UseCaseId = 'question_generator' | 'validate_answer' | 'ai_explain' | 'ai_t
 interface Preset {
   id: UseCaseId;
   label: string;
-  system: string;
   prompt: string;
 }
 
@@ -25,7 +24,6 @@ const PRESETS: Preset[] = [
   {
     id: 'question_generator',
     label: 'Frage erstellen (Klasse 3, Mathematik)',
-    system: 'Du bist ein Lehrer, der altersgerechte Mathe-Aufgaben für deutsche Grundschüler erstellt. Antworte ausschließlich mit gültigem JSON.',
     prompt: `Erstelle EINE Multiple-Choice-Aufgabe für Klasse 3 zum Thema "Schriftliche Addition im ZR 1000".
 Format (JSON):
 {"question":"...","options":["A","B","C","D"],"correct_answer":"...","hint":"..."}
@@ -34,7 +32,6 @@ Sprache: Deutsch. Keine Markdown-Formatierung.`,
   {
     id: 'validate_answer',
     label: 'Antwort validieren (Tippfehler-Toleranz)',
-    system: 'Du bewertest, ob die Schülerantwort sachlich korrekt ist. Tippfehler sind erlaubt.',
     prompt: `Frage: "Wie heißt die Hauptstadt von Frankreich?"
 Korrekte Antwort: "Paris"
 Schülerantwort: "Pariss"
@@ -44,7 +41,6 @@ Antworte NUR mit JSON: {"is_correct": true|false, "reason": "kurz, max 10 Wörte
   {
     id: 'ai_explain',
     label: 'Erklärung für Kind (Klasse 2)',
-    system: 'Du erklärst einem 7-jährigen Kind in einfachen Worten. Max 12 Wörter pro Satz, kein Markdown, freundlich.',
     prompt: `Aufgabe: 7 + 5 = ?
 Korrekte Antwort: 12
 Antwort des Kindes: 11
@@ -54,14 +50,12 @@ Erkläre dem Kind freundlich (max. 2 Sätze, max. 10–12 Wörter pro Satz), war
   {
     id: 'ai_tutor',
     label: 'KI-Tutor (Hilfe geben, nicht Lösung)',
-    system: 'Du bist ein geduldiger Lerncoach für deutsche Grundschüler. Gib Hilfestellungen, niemals direkt die Lösung.',
     prompt: `Klasse 3: Das Kind soll 24 ÷ 6 berechnen und ist unsicher.
 Gib EINEN hilfreichen Tipp (1–2 Sätze) ohne die Lösung zu verraten.`,
   },
   {
     id: 'analyze_feedback',
     label: 'Feedback analysieren & Regel ableiten',
-    system: 'Du analysierst Nutzer-Feedback zu KI-generierten Lernfragen und leitest präzise Verbesserungsregeln ab.',
     prompt: `5 Eltern haben sich beschwert, dass Mathe-Aufgaben für Klasse 1 zu lange Wortanweisungen haben.
 Beispiele:
 - "Wie viele Äpfel bleiben übrig, wenn Anna von ihren ursprünglich 8 Äpfeln 3 an ihren Bruder Tim verschenkt?"
@@ -72,11 +66,10 @@ Leite EINE konkrete, kurze Regel (max 25 Wörter) ab, die in den System-Prompt i
   {
     id: 'learning_plan',
     label: 'Lernplan generieren (5 Tage)',
-    system: 'Du erstellst strukturierte 5-Tages-Lernpläne für deutsche Schüler.',
     prompt: `Erstelle einen 5-Tage-Lernplan für ein Kind in Klasse 4 zur Vorbereitung auf einen Mathe-Test über "Schriftliche Division".
 Format JSON-Array: [{"day":1,"topic":"...","tasks":["...","..."],"duration_min":20}, ...]`,
   },
-  { id: 'custom', label: 'Eigener Prompt', system: '', prompt: '' },
+  { id: 'custom', label: 'Eigener Prompt', prompt: '' },
 ];
 
 interface RunResult {
@@ -95,7 +88,6 @@ interface RunResult {
 export function AIModelPlayground() {
   const [presetId, setPresetId] = useState<UseCaseId>('question_generator');
   const preset = useMemo(() => PRESETS.find((p) => p.id === presetId)!, [presetId]);
-  const [system, setSystem] = useState(preset.system);
   const [prompt, setPrompt] = useState(preset.prompt);
   const [enableJudge, setEnableJudge] = useState(true);
   const [running, setRunning] = useState(false);
@@ -124,7 +116,6 @@ export function AIModelPlayground() {
   function applyPreset(id: UseCaseId) {
     setPresetId(id);
     const p = PRESETS.find((x) => x.id === id)!;
-    setSystem(p.system);
     setPrompt(p.prompt);
     setResults([]);
   }
@@ -167,7 +158,6 @@ export function AIModelPlayground() {
       body: {
         use_case: presetId,
         prompt,
-        system: system || undefined,
         candidates,
         judge: enableJudge,
       },
@@ -212,11 +202,7 @@ export function AIModelPlayground() {
             </Select>
           </div>
 
-          {/* System & Prompt */}
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">System-Prompt (optional)</label>
-            <Textarea value={system} onChange={(e) => setSystem(e.target.value)} rows={2} className="font-mono text-xs" />
-          </div>
+          {/* Die Anweisung je Use-Case steht fest in der Funktion ai-model-benchmark */}
           <div className="space-y-2">
             <label className="text-xs font-medium text-muted-foreground">User-Prompt</label>
             <Textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={6} className="font-mono text-xs" />

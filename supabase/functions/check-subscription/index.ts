@@ -121,7 +121,7 @@ serve(async (req) => {
       });
     }
     const user = userData.user;
-    logStep("User authenticated", { userId: user.id, email: user.email });
+    logStep("User authenticated", { userId: user.id });
 
     // Check if user is a child – if so, look up parent's email
     let emailToCheck = user.email;
@@ -136,11 +136,14 @@ serve(async (req) => {
       const { data: parentUser } = await supabaseClient.auth.admin.getUserById(relationship.parent_id);
       if (parentUser?.user?.email) {
         emailToCheck = parentUser.user.email;
-        logStep("Child account, checking parent subscription", { parentEmail: emailToCheck });
+        logStep("Child account, checking parent subscription");
       }
     }
 
     const parentOrUserId = relationship?.parent_id || user.id;
+    // Ein Kind darf den Stand nur ablesen. Regeln der Familie zuruecksetzen darf
+    // erst der Aufruf des Elternteils selbst (26.12.2026).
+    const istKind = Boolean(relationship?.parent_id);
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
     const customers = await stripe.customers.list({ email: emailToCheck, limit: 1 });
@@ -172,12 +175,14 @@ serve(async (req) => {
         }
 
         // Trial expired – reset settings
-        logStep("Local trial expired, resetting settings");
-        await resetPremiumSettings(supabaseClient, parentOrUserId);
-        await supabaseClient
-          .from('subscriptions')
-          .update({ plan: 'free', status: 'canceled', updated_at: new Date().toISOString() })
-          .eq('user_id', parentOrUserId);
+        logStep("Local trial expired", { reset: !istKind });
+        if (!istKind) {
+          await resetPremiumSettings(supabaseClient, parentOrUserId);
+          await supabaseClient
+            .from('subscriptions')
+            .update({ plan: 'free', status: 'canceled', updated_at: new Date().toISOString() })
+            .eq('user_id', parentOrUserId);
+        }
       }
 
       // Also return trial_end for expired trial banner
@@ -227,12 +232,14 @@ serve(async (req) => {
         }
 
         // Trial expired – reset settings
-        logStep("Local trial expired, resetting premium settings");
-        await resetPremiumSettings(supabaseClient, parentOrUserId);
-        await supabaseClient
-          .from('subscriptions')
-          .update({ plan: 'free', status: 'canceled', updated_at: new Date().toISOString() })
-          .eq('user_id', parentOrUserId);
+        logStep("Local trial expired", { reset: !istKind });
+        if (!istKind) {
+          await resetPremiumSettings(supabaseClient, parentOrUserId);
+          await supabaseClient
+            .from('subscriptions')
+            .update({ plan: 'free', status: 'canceled', updated_at: new Date().toISOString() })
+            .eq('user_id', parentOrUserId);
+        }
       }
 
       const trialEnd = existingSub?.trial_end || null;

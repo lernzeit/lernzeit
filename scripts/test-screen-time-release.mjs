@@ -2,8 +2,8 @@
  * Prueft die Rechnung, an der die Gerätesperre aufgeht — oder eben nicht:
  *
  *   1. Eine genehmigte Anfrage wird GENAU EINMAL eingeloest.
- *   2. Scheitert das Entsperren, wird die Buchung zurueckgenommen — das Kind
- *      verliert keine verdiente Zeit.
+ *   2. Scheitert das Entsperren, bleibt die Buchung stehen (sonst liesse sich
+ *      dieselbe Genehmigung mehrfach einloesen) und wird nachgeholt (3.).
  *   3. Eine laufende Freigabe wird nur dann nachgeholt, wenn das Geraet
  *      wirklich keine kennt. Sonst verdoppelt sich die Zeit, weil
  *      `releaseFor` verlaengert statt ersetzt.
@@ -228,8 +228,8 @@ const erfolg = (aufruf) => ({
     genehmigt: [{ id: 'a', requested_minutes: 15 }], freigaben: [], antwort: erfolg, releaseWirft: true,
   });
   pruefe(
-    aufrufe.length === 2 && aufrufe[1].name === 'revoke_unlock' && aufrufe[1].p_unlock_id === 'u-neu',
-    'scheitert das Entsperren, wird die Buchung zurueckgenommen',
+    aufrufe.length === 1 && aufrufe[0].name === 'claim_approved_time',
+    'scheitert das Entsperren, bleibt die Genehmigung verbraucht — kein zweites Einloesen',
   );
 }
 
@@ -238,8 +238,8 @@ const erfolg = (aufruf) => ({
     genehmigt: [{ id: 'a', requested_minutes: 15 }], freigaben: [], antwort: erfolg, cancelled: true,
   });
   pruefe(
-    aufrufe.length === 2 && aufrufe[1].name === 'revoke_unlock',
-    'ein abgebrochenes Entsperren zaehlt genauso — die Minuten bleiben dem Kind',
+    aufrufe.length === 1,
+    'ein abgebrochenes Entsperren zaehlt genauso',
   );
 }
 
@@ -341,8 +341,8 @@ async function laufGrundzeit({ antwort, releaseWirft = false, releasedUntilNachh
 {
   const { minuten, aufrufe } = await laufGrundzeit({ antwort: erfolg, releaseWirft: true });
   pruefe(
-    aufrufe.length === 2 && aufrufe[1].name === 'revoke_unlock' && aufrufe[1].p_unlock_id === 'u-grund',
-    'scheitert das Entsperren, wird die Grundzeit zurueckgenommen',
+    aufrufe.length === 1,
+    'scheitert das Entsperren, laesst sich die Grundzeit nicht noch einmal buchen',
   );
   pruefe(minuten === 0, 'und dem Kind werden keine Minuten vorgegaukelt');
 }

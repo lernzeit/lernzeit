@@ -18,25 +18,22 @@ async function processReferee(supabase: any, refereeId: string) {
   if (!refs || refs.length === 0) return;
 
   for (const ref of refs) {
-    // Activation criteria: 7+ days since signup with >=1 session OR >=20 correct answers
+    // Aktiv ist ein Konto nach 7 Tagen mit Runden an mindestens 3 verschiedenen
+    // Tagen. Den Tag setzt die Datenbank (runde_absichern). Bis 26.12.2026
+    // genuegten 20 „richtige“ Antworten, und die meldet das Geraet selbst.
     const ageDays =
       (Date.now() - new Date(ref.created_at).getTime()) / 86400000;
 
     // Runden liegen seit 08/2025 in game_sessions; learning_sessions wird nicht
     // mehr beschrieben, bleibt aber wegen der Altdaten in der Auswertung.
     const [legacySessions, gameSessions] = await Promise.all([
-      supabase.from("learning_sessions").select("correct_answers").eq("user_id", refereeId),
-      supabase.from("game_sessions").select("correct_answers").eq("user_id", refereeId),
+      supabase.from("learning_sessions").select("created_at").eq("user_id", refereeId),
+      supabase.from("game_sessions").select("created_at").eq("user_id", refereeId),
     ]);
     const sessions = [...(legacySessions.data ?? []), ...(gameSessions.data ?? [])];
-    const totalCorrect = sessions.reduce(
-      (s: number, r: any) => s + (r.correct_answers || 0),
-      0,
-    );
-    const sessionCount = sessions.length;
+    const lerntage = new Set(sessions.map((r: any) => String(r.created_at).slice(0, 10))).size;
 
-    const activated =
-      (ageDays >= 7 && sessionCount >= 1) || totalCorrect >= 20;
+    const activated = ageDays >= 7 && lerntage >= 3;
 
     if (!activated) continue;
 

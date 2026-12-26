@@ -4,9 +4,8 @@ import { codePasst, istGesperrt, nachFehlversuch, type Fehlversuche } from '@/li
 /**
  * Elterncode auf dem Kinder-Handy (17.10.2026).
  *
- * Der Schlüssel kommt einmal vom Server (`notfall_schluessel_holen`, beim
- * Einrichten der Sperre oder nach „Erlauben“ auf dem Eltern-Handy) und liegt
- * dann auf dem Gerät. Geprüft wird ohne Internet (src/lib/notfallcode.ts).
+ * Der Schlüssel kommt vom Server (`notfall_schluessel_holen`), aber nur nach
+ * „Erlauben“ auf dem Eltern-Handy, je Zustimmung einmal, und liegt dann auf dem Gerät. Geprüft wird ohne Internet (src/lib/notfallcode.ts).
  * Jede Nutzung wird gemerkt und an die Eltern gemeldet, sobald es Netz gibt.
  */
 
@@ -57,7 +56,7 @@ export async function hatNotfallSchluessel(): Promise<boolean> {
 
 /**
  * Holt den Schlüssel, falls das Gerät ihn noch nicht hat. true = vorhanden.
- * Der Server gibt ihn nur beim ersten Mal oder nach „Erlauben“ heraus.
+ * Der Server gibt ihn nur nach „Erlauben“ auf dem Eltern-Handy heraus.
  */
 export async function notfallSchluesselHolen(): Promise<boolean> {
   if (await hatNotfallSchluessel()) return true;

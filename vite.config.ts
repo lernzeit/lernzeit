@@ -62,7 +62,7 @@ export default defineConfig(({ mode }) => ({
   // Die lokale Vorschau darf unter lernzeit.app angesprochen werden (scripts/test-werbemessung.mjs bildet den Host nach)
   preview: {
     allowedHosts: ['lernzeit.app', 'www.lernzeit.app'],
-  },
+  } as object, // Die Typen kennen allowedHosts erst ab Vite 5.4.12
   plugins: [
     react(),
     ratgeberBuildPlugin(),

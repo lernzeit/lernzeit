@@ -295,7 +295,18 @@ serve(async (req) => {
           .select('topic, plan_data, lernstoff, child_id, parent_id')
           .eq('id', body.learningPlanId)
           .maybeSingle();
-        if (plan && (istDienst || plan.child_id === nutzerId || plan.parent_id === nutzerId)) {
+        // Elternteil nur, solange die Verknuepfung besteht (26.12.2026)
+        let darf = istDienst || plan?.child_id === nutzerId;
+        if (plan && !darf && plan.parent_id === nutzerId) {
+          const { data: verknuepft } = await adminSb
+            .from('parent_child_relationships')
+            .select('id')
+            .eq('parent_id', nutzerId)
+            .eq('child_id', plan.child_id)
+            .maybeSingle();
+          darf = Boolean(verknuepft);
+        }
+        if (plan && darf) {
           if (plan.lernstoff) lernstoff = String(plan.lernstoff).slice(0, 4000);
           const tage = Array.isArray(plan.plan_data) ? plan.plan_data as Array<{ focus?: string; goals?: string[] }> : [];
           planRahmen = [

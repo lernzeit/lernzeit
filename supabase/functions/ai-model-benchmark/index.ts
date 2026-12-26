@@ -18,6 +18,17 @@ function apiKey(p: ProviderId): string | undefined {
   return Deno.env.get('OPENROUTER_API_KEY');
 }
 
+// Anweisungen je Use-Case: fest auf dem Server, nie aus der Anfrage (26.12.2026).
+// Ohne Eintrag (z. B. 'custom') laeuft der Vergleich nur mit dem Prompt.
+const ANWEISUNGEN: Record<string, string> = {
+  question_generator: 'Du bist ein Lehrer, der altersgerechte Mathe-Aufgaben für deutsche Grundschüler erstellt. Antworte ausschließlich mit gültigem JSON.',
+  validate_answer: 'Du bewertest, ob die Schülerantwort sachlich korrekt ist. Tippfehler sind erlaubt.',
+  ai_explain: 'Du erklärst einem 7-jährigen Kind in einfachen Worten. Max 12 Wörter pro Satz, kein Markdown, freundlich.',
+  ai_tutor: 'Du bist ein geduldiger Lerncoach für deutsche Grundschüler. Gib Hilfestellungen, niemals direkt die Lösung.',
+  analyze_feedback: 'Du analysierst Nutzer-Feedback zu KI-generierten Lernfragen und leitest präzise Verbesserungsregeln ab.',
+  learning_plan: 'Du erstellst strukturierte 5-Tages-Lernpläne für deutsche Schüler.',
+};
+
 interface Candidate {
   model: string;
   provider: ProviderId;
@@ -128,9 +139,9 @@ serve(async (req) => {
     if (!roleData) return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     const body = await req.json();
-    const useCase: string = body.use_case || 'custom';
-    const prompt: string = body.prompt;
-    const system: string | undefined = body.system;
+    const useCase = typeof body.use_case === 'string' && Object.hasOwn(ANWEISUNGEN, body.use_case) ? body.use_case : 'custom';
+    const prompt = typeof body.prompt === 'string' ? body.prompt.slice(0, 8000) : '';
+    const system: string | undefined = ANWEISUNGEN[useCase];
     const candidates: Candidate[] = Array.isArray(body.candidates) ? body.candidates : [];
     const enableJudge: boolean = body.judge !== false;
 

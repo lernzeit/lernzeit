@@ -147,7 +147,8 @@ export function ScreenTimeSetup({ childId }: ScreenTimeSetupProps) {
       }
       await ScreenTime.applyShield({ shieldAll: true });
       await gleicheTagesbudgetAb(childId);
-      await notfallSchluesselHolen().catch(() => false);
+      // Den Elterncode richtet danach „Elterncode einrichten“ ein: Der Server gibt
+      // den Schlüssel erst nach „Erlauben“ auf dem Eltern-Handy heraus.
     } catch (e) {
       toast.error('Einrichten hat nicht geklappt', { description: nachFehler(e) });
     } finally {

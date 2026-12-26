@@ -272,7 +272,7 @@ export async function loeseEin(genehmigung: OffeneGenehmigung): Promise<void> {
   const { data, error } = await supabase.rpc('claim_approved_time', {
     p_request_id: genehmigung.id,
   });
-  await entsperreOderNimmZurueck(data as ErteilteFreigabe[] | null, error);
+  await entsperreGebuchtes(data as ErteilteFreigabe[] | null, error);
 }
 
 /**
@@ -285,7 +285,7 @@ export async function loeseEin(genehmigung: OffeneGenehmigung): Promise<void> {
 export async function starteGrundzeit(): Promise<number> {
   const { data, error } = await supabase.rpc('claim_base_time');
   const zeilen = data as ErteilteFreigabe[] | null;
-  await entsperreOderNimmZurueck(zeilen, error);
+  await entsperreGebuchtes(zeilen, error);
   const erteilt = zeilen?.[0];
   if (!erteilt) return 0;
 
@@ -296,22 +296,18 @@ export async function starteGrundzeit(): Promise<number> {
 }
 
 /**
- * Gemeinsamer Teil beider Wege: Ist gebucht, wird entsperrt — und schlägt das
- * fehl, wird die Buchung zurückgenommen.
- *
- * ── Die Reihenfolge und warum sie so herum ist ───────────────────────────
+ * Gemeinsamer Teil beider Wege: Ist gebucht, wird entsperrt.
  *
  * Erst bucht die Datenbank (dann ist die Zeit verbraucht), danach entsperrt
- * das Gerät. Andersherum — erst entsperren, dann buchen — könnte ein
- * abgebrochener Aufruf dieselben Minuten zweimal gutschreiben, und weil
- * `releaseFor` eine laufende Freigabe VERLÄNGERT, würden aus 15 Minuten
- * schnell 60.
+ * das Gerät. Andersherum könnte ein abgebrochener Aufruf dieselben Minuten
+ * zweimal gutschreiben, weil `releaseFor` eine laufende Freigabe VERLÄNGERT.
  *
- * Scheitert das Entsperren, wird die Buchung zurückgenommen. Die Minuten
- * bleiben dem Kind damit erhalten: Es hat gelernt oder sie standen ihm zu,
- * also darf es sie nicht verlieren, nur weil ein Aufruf schiefging.
+ * Scheitert das Entsperren, bleibt die Buchung stehen; der nächste Abgleich
+ * holt die Zeit daraus nach (`nachzuholendeMinuten` bzw. Tagesbudget). Bis
+ * 26.12.2026 wurde sie zurückgenommen — damit ließ sich dieselbe Genehmigung
+ * aber beliebig oft einlösen.
  */
-async function entsperreOderNimmZurueck(
+async function entsperreGebuchtes(
   zeilen: ErteilteFreigabe[] | null,
   error: unknown,
 ): Promise<void> {
@@ -335,6 +331,6 @@ async function entsperreOderNimmZurueck(
           : undefined,
     });
   } catch {
-    await supabase.rpc('revoke_unlock', { p_unlock_id: erteilt.unlock_id });
+    /* Buchung bleibt, der nächste Abgleich holt die Zeit nach. */
   }
 }
