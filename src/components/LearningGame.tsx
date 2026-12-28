@@ -42,7 +42,7 @@ import { AdventAbschluss } from '@/components/child/AdventAbschluss';
 import { Klecksi } from '@/components/klecksi/Klecksi';
 import { AppEmpfehlung } from '@/components/AppEmpfehlung';
 import { SonderzeichenLeiste } from '@/components/game/SonderzeichenLeiste';
-import { antwortZaehlt, vergleicheAntwort } from '@/lib/antwortVergleich';
+import { antwortZaehlt, vergleicheAntwort, zahlenGleich } from '@/lib/antwortVergleich';
 import { zeigtSchreibweise } from '@/lib/franzoesisch';
 import { useKlecksiWahl } from '@/hooks/useKlecksi';
 
@@ -95,7 +95,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   const { settings: childSettings } = useChildSettings(user?.id || '');
   const { trackAllAchievements } = useAchievementTracker(user?.id);
   const { checkCompletion: checkDailyChallenge } = useDailyChallenge(user?.id);
-  const { addToQueue: addToReviewQueue, markAsReported: markReviewReported } = useReviewQueue(user?.id);
+  const { addToQueue: addToReviewQueue, markAsReported: markReviewReported, markAsSolved: markReviewSolved } = useReviewQueue(user?.id);
   const { reportQuestion } = useQuestionReport();
   
   // Adaptive difficulty system — per subject, persisted across sessions
@@ -197,6 +197,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   const [isValidatingAnswer, setIsValidatingAnswer] = useState(false);
   // Antwortzeit der aktuellen Frage, festgehalten beim Absenden (checkAnswer).
   const answerTimeRef = useRef(0);
+  // Antwort im Augenblick von „Prüfen“. Nur sie zählt für Erklärung, Gutschrift und Meldung (28.12.2026).
+  const abgegebeneAntwortRef = useRef<string | null>(null);
   const [spellingHint, setSpellingHint] = useState<string | null>(null);
   // Französisch: Antwort nur wegen eines Akzents falsch, der Wort oder Form ändert (parle/parlé)
   const [akzentFalsch, setAkzentFalsch] = useState(false);
@@ -380,6 +382,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     setSpellingHint(null);
     setAkzentFalsch(false);
     setLoesungGezeigt(false);
+    abgegebeneAntwortRef.current = null;
     clearExplanation();
   };
 
@@ -457,7 +460,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     question?.questionType === 'MULTIPLE_CHOICE' && multipleChoiceOptions.length < 2;
 
   const checkAnswer = async () => {
-    if (!question) return;
+    if (!question || hasAnswered || isValidatingAnswer) return;
+    abgegebeneAntwortRef.current = getUserAnswerText();
     // Tastatur sauber schliessen, bevor das Feld gesperrt wird; sonst bleibt
     // der Ausschnitt auf iOS verschoben (Rueckmeldung 04.10.2026).
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -503,16 +507,9 @@ export const LearningGame: React.FC<LearningGameProps> = ({
         const correctAnswerRaw = question.correctAnswer;
         const freeTextCorrect = typeof correctAnswerRaw === 'object' && correctAnswerRaw?.value != null
           ? String(correctAnswerRaw.value) : String(correctAnswerRaw || '');
-        const userVal = userTextAnswer.toLowerCase().trim();
-        const correctVal = freeTextCorrect.toLowerCase().trim();
         const loesungen: string[] = [freeTextCorrect, ...(typeof correctAnswerRaw === 'object' ? correctAnswerRaw?.alternatives || [] : []).map(String)];
         const ergebnisse = loesungen.map((l) => vergleiche(userTextAnswer, l));
-        // Extract numeric values for comparison (handles "10 Murmeln" vs "10")
-        const extractNumber = (s: string) => s.replace(/[^\d.,\-]/g, '').replace(',', '.');
-        const userNum = extractNumber(userVal);
-        const correctNum = extractNumber(correctVal);
-        correct = ergebnisse.some(antwortZaehlt)
-          || (userNum !== '' && correctNum !== '' && userNum === correctNum);
+        correct = ergebnisse.some(antwortZaehlt) || zahlenGleich(userTextAnswer, freeTextCorrect);
         if (correct && !ergebnisse.includes('gleich')) {
           const treffer = loesungen[ergebnisse.indexOf('akzent')];
           if (treffer && zeigtSchreibweise(userTextAnswer, treffer)) schreibweise = treffer;
@@ -700,7 +697,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     setShowExplanation(true);
     
     const correctAnswerText = getCorrectAnswerText();
-    const userAnswerText = getUserAnswerText();
+    const userAnswerText = abgegebeneAntwortRef.current ?? getUserAnswerText();
     
     const result = await fetchExplanation(
       getAufgabeText(),
@@ -714,7 +711,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
 
   // Handle "Show Answer" button - marks as incorrect and shows answer + explanation
   const handleShowAnswer = async () => {
-    if (!question) return;
+    if (!question || isValidatingAnswer) return;
     
     // Mark as answered but incorrect
     setIsCorrect(false);
@@ -765,6 +762,15 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     updateAdaptivePerformance(true, Math.max(1, answerTimeRef.current));
 
     triggerSparkle();
+
+    // „Beide richtig“ (Synonym, andere Schreibweise): Die Lösung stimmt, also keine Meldung. Bis 28.12.2026
+    // zählte jeder dieser Fälle als „falsche Lösung“, und die Aufgabe flog aus dem Vorrat.
+    if (verdict === 'both_correct') {
+      toast.success('Deine Antwort war doch richtig! Wird als korrekt gewertet. 🎉');
+      void markReviewSolved(question.questionText);
+      return;
+    }
+
     toast.success('Deine Antwort war doch richtig! Wird als korrekt gewertet. 🎉', {
       description: 'Wir haben die Frage automatisch zur Prüfung markiert.',
     });
@@ -1329,6 +1335,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
             {question.hint && !hasAnswered && <HintToggle hint={question.hint} />}
 
             <div ref={aufgabeRef} className="mt-6 space-y-6 pb-6">
+              {/* Nach „Prüfen“ steht die Antwort fest, auch solange das Ergebnis aussteht */}
+              <fieldset disabled={isValidatingAnswer} className="min-w-0 space-y-6">
               {question.questionType === 'MULTIPLE_CHOICE' && !shouldUseTextFallbackForMultipleChoice && (
                 <MultipleChoiceRenderer
                   options={multipleChoiceOptions}
@@ -1431,6 +1439,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                   correctPlacements={question.correctAnswer?.placements || {}}
                   hasAnswered={hasAnswered}
                   onPlace={(item, category) => {
+                    if (isValidatingAnswer) return;
                     setDragDropPlacements(prev => {
                       const newPlacements = { ...prev };
                       // Remove from old category
@@ -1456,6 +1465,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                   onEnter={() => { if (canSubmitAnswer() && !isValidatingAnswer) checkAnswer(); }}
                 />
               )}
+
+              </fieldset>
 
               {/* Rueckmeldung: Haken oder Rotstift, ruhig und ohne Alarmfarbe */}
               {hasAnswered && (
@@ -1616,6 +1627,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                   onEnter={() => { if (canSubmitAnswer() && !isValidatingAnswer) checkAnswer(); }}
                   komma={/[.,]/.test(loesungText)}
                   minus={loesungText.trim().startsWith('-')}
+                  gesperrt={isValidatingAnswer}
                 />
               )}
               <div className="flex gap-3">
@@ -1624,7 +1636,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                     <Button
                       variant="ghost"
                       onClick={handleShowAnswer}
-                      disabled={isLoadingExplanation}
+                      disabled={isLoadingExplanation || isValidatingAnswer}
                       className="shrink-0 text-muted-foreground"
                     >
                       <Lightbulb className="h-4 w-4" />

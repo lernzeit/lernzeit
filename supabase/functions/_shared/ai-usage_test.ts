@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { billedOutputTokens, StreamUsage } from './ai-usage.ts';
+import { ausgabeGrenze, billedOutputTokens, StreamUsage } from './ai-usage.ts';
 
 Deno.test('Gemini direkt: Denk-Tokens stecken nur in total_tokens', () => {
   // Qualitätsprüfung, typischer Aufruf vom 27.09.2026
@@ -14,6 +14,13 @@ Deno.test('Fehlende Angaben', () => {
   assertEquals(billedOutputTokens(null), null);
   assertEquals(billedOutputTokens({}), null);
   assertEquals(billedOutputTokens({ completion_tokens: 40 }), 40);
+});
+
+Deno.test('Ausgabe-Grenze: Platz für das Nachdenken, größere Grenzen bleiben', () => {
+  assertEquals(ausgabeGrenze(128, 'minimal'), 512);
+  assertEquals(ausgabeGrenze(1024, 'minimal'), 1024);
+  assertEquals(ausgabeGrenze(128, null), 128);
+  assertEquals(ausgabeGrenze(null, 'low'), null);
 });
 
 const enc = new TextEncoder();

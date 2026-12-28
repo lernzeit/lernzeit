@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { fragenText } from "../_shared/prefill-ziele.ts";
+import { loesungBestaetigt } from "../_shared/meldungen.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,7 +78,7 @@ Deno.serve(async (req) => {
     // Find feedback with type 'wrong_answer' or 'inappropriate' and remove matching cache entries
     const { data: reportedFeedback, error: fbErr } = await supabase
       .from("question_feedback")
-      .select("question_content, grade, category")
+      .select("question_content, grade, category, feedback_type, feedback_details")
       .in("feedback_type", ["wrong_answer", "inappropriate", "wrong_question_type"])
       .order("created_at", { ascending: false })
       .limit(500);
@@ -86,6 +87,8 @@ Deno.serve(async (req) => {
       console.error("Feedback fetch error:", fbErr);
     } else if (reportedFeedback && reportedFeedback.length > 0) {
       for (const fb of reportedFeedback) {
+        // Antwort = Lösung: Die Aufgabe ist in Ordnung und bleibt im Vorrat (28.12.2026)
+        if (fb.feedback_type === "wrong_answer" && loesungBestaetigt(fb.feedback_details)) continue;
         const { data: matches, error: matchErr } = await supabase
           .from("ai_question_cache")
           .select("id")

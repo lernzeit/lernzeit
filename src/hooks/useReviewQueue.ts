@@ -202,6 +202,17 @@ export function useReviewQueue(userId?: string) {
     }
   }, [userId]);
 
+  /** Doch richtig beantwortet: Aufgabe aus der Fehlerkiste nehmen. */
+  const markAsSolved = useCallback(async (questionText: string) => {
+    if (!userId) return;
+    const { error } = await supabase
+      .from('review_queue')
+      .update({ is_retired: true, updated_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('question_text', questionText);
+    if (error) console.error('Error marking review as solved:', error);
+  }, [userId]);
+
   /**
    * Convert a ReviewItem to PreloadedQuestion format for rendering.
    */
@@ -228,6 +239,7 @@ export function useReviewQueue(userId?: string) {
     markReviewCorrect,
     markReviewWrong,
     markAsReported,
+    markAsSolved,
     toPreloadedQuestion,
   };
 }

@@ -60,7 +60,7 @@ export function parseGermanNumber(raw: string): number | null {
 
 /** Extracts `{ value, unit }` from an answer like "12 cm" / "3,5 kg" / "7". */
 export function parseValueWithUnit(raw: string): { value: number; unit: string | null } | null {
-  const text = raw.trim().replace(/^=\s*/, '');
+  const text = raw.trim().replace(/^=\s*/, '').replace(/^[−–]\s*/, '-');
   const m = text.match(/^(-?[\d.,]+)\s*([a-zA-Zä€]{0,4})\.?$/);
   if (!m) return null;
   const value = parseGermanNumber(m[1]);

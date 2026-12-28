@@ -144,10 +144,12 @@ if (dateien.length === 0) {
   process.exit(0);
 }
 
-// Der Französisch-Vergleich liegt in App und Server; beide Fassungen muessen gleich sein.
-if (readFileSync(join(wurzel, '_shared/franzoesisch.ts'), 'utf8') !== readFileSync(new URL('../src/lib/franzoesisch.ts', import.meta.url), 'utf8')) {
-  console.error('src/lib/franzoesisch.ts und supabase/functions/_shared/franzoesisch.ts sind verschieden.');
-  process.exit(1);
+// Diese Regeln liegen in App und Server; beide Fassungen muessen gleich sein.
+for (const datei of ['franzoesisch.ts', 'meldungen.ts']) {
+  if (readFileSync(join(wurzel, '_shared', datei), 'utf8') !== readFileSync(new URL(`../src/lib/${datei}`, import.meta.url), 'utf8')) {
+    console.error(`src/lib/${datei} und supabase/functions/_shared/${datei} sind verschieden.`);
+    process.exit(1);
+  }
 }
 
 const arbeitsordner = mkdtempSync(join(tmpdir(), 'lernzeit-edge-'));

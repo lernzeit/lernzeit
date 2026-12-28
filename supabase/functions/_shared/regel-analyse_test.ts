@@ -19,6 +19,17 @@ Deno.test('gruppiere: nur Regel-Arten, Fächer normalisiert, größte zuerst', (
   assertEquals(g.map((x) => [x.fach, x.art, x.anzahl]), [['physics', 'wrong_answer', 3], ['english', 'confusing_question', 1]]);
 });
 
+Deno.test('gruppiere: Meldungen mit gleicher Antwort und Lösung zählen nicht als falsche Aufgabe', () => {
+  const mit = (id: string, details: unknown): Feedback => ({ ...fb(id, 'wrong_answer', 'math'), feedback_details: JSON.stringify(details) });
+  const g = gruppiere([
+    mit('1', { statedAnswer: '1200', userAnswer: '1200', details: 'Auto-verified: … (verdict=both_correct).' }),
+    mit('2', { statedAnswer: '\u221230', userAnswer: '-30' }),
+    mit('3', { statedAnswer: '158', userAnswer: '20', details: 'Auto-verified: … (verdict=user_correct).' }),
+    mit('4', { statedAnswer: '5', userAnswer: '5', details: 'Die Einheit fehlt in der Frage' }),
+  ]);
+  assertEquals(g.map((x) => [x.art, x.ids]), [['wrong_answer', ['3']], ['other', ['4']]]);
+});
+
 Deno.test('Prompt: feste Regeln getrennt, Beispiele erst ab 3 Meldungen', () => {
   const p = baueAnalysePrompt(bisher, gruppiere([fb('3', 'wrong_answer', 'physics'), fb('6', 'other', 'english')]));
   assertEquals(p.includes('id=m1'), false);

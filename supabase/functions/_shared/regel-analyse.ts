@@ -14,6 +14,7 @@ import {
   MAX_REGELN_ALLGEMEIN,
   MAX_REGELN_JE_FACH,
 } from './prompt-regeln.ts';
+import { hatKommentar, loesungBestaetigt } from './meldungen.ts';
 
 /** Feedback-Arten, aus denen Regeln entstehen können. too_hard/too_easy sind
  *  persönlich, good_question würde die Fragen eher einengen als verbessern. */
@@ -53,6 +54,16 @@ export interface Feedback {
   feedback_details: unknown;
 }
 
+/** Hilft diese Meldung beim Regelwerk? Bestätigt sie die Lösung selbst (Antwort = Lösung), nur mit Kommentar. */
+export function istAuswertbar(fb: Feedback): boolean {
+  if (!REGEL_ARTEN.includes(fb.feedback_type)) return false;
+  return fb.feedback_type !== 'wrong_answer' || !loesungBestaetigt(fb.feedback_details) || hatKommentar(fb.feedback_details);
+}
+
+/** Mit gleicher Antwort und Kommentar: ein Hinweis zur Aufgabe, keine falsche Lösung. */
+const artVon = (fb: Feedback) =>
+  fb.feedback_type === 'wrong_answer' && loesungBestaetigt(fb.feedback_details) ? 'other' : fb.feedback_type;
+
 export interface BestehendeRegel {
   id: string;
   rule_text: string;
@@ -87,11 +98,12 @@ function detailText(d: unknown): string {
 export function gruppiere(feedback: Feedback[]): Gruppe[] {
   const map = new Map<string, Gruppe>();
   for (const fb of feedback) {
-    if (!REGEL_ARTEN.includes(fb.feedback_type)) continue;
+    if (!istAuswertbar(fb)) continue;
+    const art = artVon(fb);
     const fach = normalisiereFach(fb.category);
-    const key = `${fach ?? '-'}|${fb.feedback_type}`;
+    const key = `${fach ?? '-'}|${art}`;
     let g = map.get(key);
-    if (!g) { g = { fach, art: fb.feedback_type, anzahl: 0, klassen: [], ids: [], beispiele: [] }; map.set(key, g); }
+    if (!g) { g = { fach, art, anzahl: 0, klassen: [], ids: [], beispiele: [] }; map.set(key, g); }
     g.anzahl++;
     g.ids.push(fb.id);
     if (fb.grade && !g.klassen.includes(fb.grade)) g.klassen.push(fb.grade);

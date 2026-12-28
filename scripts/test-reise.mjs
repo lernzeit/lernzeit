@@ -312,6 +312,20 @@ pruefe('Vorlesen: Aufgabe mit Antworten', vorlesenText.aufgabeZumVorlesen('Wie v
   ], [true, 'pink', 'french', false, true]);
 }
 
+{ // Schreibvarianten derselben Antwort (28.12.2026)
+  const v = (a, l) => antwort.vergleicheAntwort(a, l, 'math');
+  pruefe('Antwort: Minuszeichen, Leerzeichen, Groß/klein, Terme, Einheiten, Komma gelten gleich', [
+    v('-30', '\u221230'), v('\u221230', '-30'), v('das  produkt', 'Das Produkt'), v('16 x', '16x'), v('2x+3', '2x + 3'),
+    v('5cm', '5 cm'), v('31,4', '31.4'), v('1200', '1200'),
+  ], Array(8).fill('gleich'));
+  pruefe('Antwort: Vorzeichen, andere Terme, Einheiten und Zahlen bleiben falsch', [
+    v('30', '\u221230'), v('2x', '16x'), v('5 m', '5 cm'), v('12000', '1200'), v('1, 2', '1.3'),
+  ], Array(5).fill('anders'));
+  pruefe('Antwort: Zahl mit Zusatz, Vorzeichen zählt auch als „−“', [
+    antwort.zahlenGleich('10 Murmeln', '10'), antwort.zahlenGleich('-30', '\u221230'), antwort.zahlenGleich('30', '\u221230'), antwort.zahlenGleich('zehn', 'elf'),
+  ], [true, true, false, false]);
+}
+
 { // Anmeldung: viele Bausteine, eine Prüfung
   let n = 0, uhr = 0, antwort = { error: null };
   const p = pruefung.gemeinsamePruefung(async () => { n++; return antwort; }, 30_000, () => uhr);

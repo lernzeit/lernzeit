@@ -33,6 +33,18 @@ export function billedOutputTokens(usage: Usage | null | undefined): number | nu
 }
 
 /**
+ * Ausgabe-Grenze für Anbieter, die das Nachdenken mitzählen (OpenRouter, Notweg).
+ *
+ * `max_output_tokens` ist für Gemini direkt eingestellt. Seit Gemini mit 402 ablehnt (06.11.2026), lief `validate_answer`
+ * über OpenRouter: Das Nachdenken verbrauchte die 128 Tokens, die Antwort brach nach wenigen Zeichen ab
+ * ("{\"verdict\":\"stated_") und jede Antwort galt als falsch. Mit 512 (ai_explain, gleiches Modell) brach nichts ab.
+ */
+export const MINDESTENS_MIT_NACHDENKEN = 512;
+export function ausgabeGrenze(grenze: number | null, denkstufe: string | null | undefined): number | null {
+  return grenze && denkstufe ? Math.max(grenze, MINDESTENS_MIT_NACHDENKEN) : grenze;
+}
+
+/**
  * Liest einen SSE-Strom mit (`push` je Block, `end` am Schluss) und behält
  * die letzte `usage`-Angabe. Manche Anbieter schicken sie in jedem Block
  * fortlaufend, andere nur im letzten — die letzte ist in beiden Fällen die

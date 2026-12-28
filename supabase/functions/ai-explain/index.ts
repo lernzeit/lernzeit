@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { callAI } from "../_shared/ai-client.ts";
+import { nachAbgabeGeaendert } from "../_shared/meldungen.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -72,7 +73,11 @@ serve(async (req) => {
 
     console.log(`📚 Generating explanation for Grade ${safeGrade} ${safeSubject}`);
 
-    const prompt = buildExplanationPrompt(safeQuestion, safeCorrect, safeUser, safeGrade, safeSubject);
+    // Bis App 2.2.0 ließ sich die Antwort während „Wird geprüft …“ ändern; hier kam dann die geänderte an.
+    // Sie wird nicht mehr nachträglich gutgeschrieben, die Erklärung bezieht sich nur auf die Lösung.
+    const geaendert = nachAbgabeGeaendert(safeCorrect, safeUser);
+
+    const prompt = buildExplanationPrompt(safeQuestion, safeCorrect, geaendert ? undefined : safeUser, safeGrade, safeSubject);
 
     const { response, model } = await callAI({
       model: 'google/gemini-3.1-flash-lite',
@@ -115,7 +120,7 @@ serve(async (req) => {
     }
 
     const explanation = (parsed.explanation || raw).trim();
-    const verdict = parsed.verdict || 'unclear';
+    const verdict = geaendert ? 'stated_correct' : parsed.verdict || 'unclear';
     const verifiedCorrectAnswer = parsed.verifiedCorrectAnswer || safeCorrect;
 
     console.log(`✅ Explanation generated (${explanation.length} chars, verdict=${verdict})`);
@@ -126,7 +131,7 @@ serve(async (req) => {
     // trotzdem als falsch stehen blieb. Der Erklärtext selbst bleibt unberührt.
     const bgVerdict = recordVerdict({
       source: 'ai_explain',
-      decided_by: parsed.verdict ? 'llm' : 'unparsed',
+      decided_by: geaendert ? 'nach_abgabe_geaendert' : parsed.verdict ? 'llm' : 'unparsed',
       verdict,
       accepted: verdict === 'user_correct' || verdict === 'both_correct',
       model: model ?? null,

@@ -157,6 +157,7 @@ export function Ziffernfeld({
   onEnter,
   komma,
   minus,
+  gesperrt = false,
   maxLaenge = 8,
 }: {
   wert: string;
@@ -164,9 +165,12 @@ export function Ziffernfeld({
   onEnter: () => void;
   komma: boolean;
   minus: boolean;
+  /** Antwort abgegeben, Ergebnis steht noch aus */
+  gesperrt?: boolean;
   maxLaenge?: number;
 }) {
   const tippe = (z: string) => {
+    if (gesperrt) return;
     if (z === '⌫') return onChange(wert.slice(0, -1));
     if (z === ',' && (wert.includes(',') || wert === '' || wert === '-')) return;
     if (z === '-') return onChange(wert.startsWith('-') ? wert.slice(1) : `-${wert}`);
@@ -202,8 +206,9 @@ export function Ziffernfeld({
             key={i}
             type="button"
             onClick={() => tippe(t)}
+            disabled={gesperrt}
             aria-label={t === '⌫' ? 'Löschen' : t === '-' ? 'Minus' : t === ',' ? 'Komma' : t}
-            className="grid h-12 place-items-center rounded-xl bg-muted text-xl font-bold text-tinte transition-colors active:bg-karo touch-manipulation select-none"
+            className="grid h-12 place-items-center rounded-xl bg-muted text-xl font-bold text-tinte transition-colors active:bg-karo touch-manipulation select-none disabled:opacity-50"
           >
             {t === '⌫' ? <Delete className="h-6 w-6" /> : t === '-' ? '−' : t}
           </button>

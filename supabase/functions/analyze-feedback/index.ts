@@ -21,7 +21,7 @@ import {
   gruppiere,
   MIN_FEEDBACK_FUER_LAUF,
   pruefeRegelwerk,
-  REGEL_ARTEN,
+  istAuswertbar,
   REGELWERK_TOOL,
 } from "../_shared/regel-analyse.ts";
 
@@ -101,7 +101,7 @@ async function analysiere(sb: SupabaseClient, laufId: string, nurWennGenug: bool
     .limit(MAX_FEEDBACK_JE_LAUF);
   if (fbErr) throw fbErr;
   const feedback = (fbDaten ?? []) as Feedback[];
-  const auswertbar = feedback.filter((f) => REGEL_ARTEN.includes(f.feedback_type));
+  const auswertbar = feedback.filter(istAuswertbar);
 
   const { data: regelDaten, error: rErr } = await sb.from('prompt_rules')
     .select('id, rule_text, subject, grade_min, grade_max, source_feedback_count, manuell')

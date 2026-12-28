@@ -20,6 +20,7 @@
 
 import { validateMath } from './math-validator.ts';
 import { vergleicheFranzoesisch } from './franzoesisch.ts';
+import { vereinheitlicheAntwort } from './meldungen.ts';
 
 export type AnswerVerdict =
   /** Hinterlegte Antwort stimmt, das Kind lag falsch. */
@@ -41,7 +42,7 @@ export interface AnswerCheck {
   verifiedCorrectAnswer: string | null;
   reason: string;
   /** Woher das Urteil stammt — für die Auswertung in answer_verdicts. */
-  source: 'math-validator' | 'franzoesisch' | 'llm';
+  source: 'math-validator' | 'franzoesisch' | 'fachbegriff' | 'llm';
 }
 
 /** Verdicts, bei denen die Antwort des Kindes gutgeschrieben wird. */
@@ -55,8 +56,9 @@ export function acceptsUserAnswer(verdict: AnswerVerdict): boolean {
  * (Synonyme, Tippfehler) entscheidet das Modell.
  */
 export function looksEquivalent(a: string, b: string): boolean {
-  const norm = (s: string) => s.trim().toLowerCase();
-  if (norm(a) === norm(b)) return true;
+  // Auch das Minuszeichen „−“ (U+2212): ohne Vereinheitlichung fiel es unten weg, und −30 galt gleich 30
+  const [x, y] = [vereinheitlicheAntwort(a), vereinheitlicheAntwort(b)];
+  if (x === y) return true;
 
   const num = (s: string) => {
     const cleaned = s.replace(/[^\d.,\-]/g, '').replace(',', '.');
@@ -64,8 +66,8 @@ export function looksEquivalent(a: string, b: string): boolean {
     const v = Number(cleaned);
     return Number.isFinite(v) ? v : null;
   };
-  const na = num(a);
-  const nb = num(b);
+  const na = num(x);
+  const nb = num(y);
   return na !== null && nb !== null && Math.abs(na - nb) < 1e-9;
 }
 
@@ -153,6 +155,31 @@ export function franzoesischAnswerCheck(
     verifiedCorrectAnswer: statedAnswer,
     reason: accepted ? 'Richtig, nur die Schreibweise weicht ab.' : 'Hier ändert der Akzent die Bedeutung oder die Form.',
     source: 'franzoesisch',
+  };
+}
+
+/** Art der Zuordnung, wenn der Text nur aus diesem Fachbegriff besteht. */
+function proportionalArt(text: string): 'direkt' | 'anti' | null {
+  const m = vereinheitlicheAntwort(text)
+    .match(/^(?:(direkte?|indirekte?|umgekehrte?|anti) ?-?)?proportional(?:e[nrs]?|ität(?:en)?)?(?: zuordnung(?:en)?)?[.!]?$/);
+  if (!m) return null;
+  return !m[1] || m[1].startsWith('direkt') ? 'direkt' : 'anti';
+}
+
+/**
+ * Gleichwertige Fachbegriffe: antiproportional = indirekt/umgekehrt proportional, proportional = direkt proportional,
+ * je mit oder ohne „Zuordnung“. Von 45 solchen Antworten nahm das Modell bis 28.12.2026 nur 5 an.
+ * Verschiedene Arten entscheidet diese Regel nicht (die hinterlegte Antwort kann falsch sein).
+ */
+export function fachbegriffAnswerCheck(statedAnswer: string, userAnswer: string): AnswerCheck | null {
+  const art = proportionalArt(statedAnswer);
+  if (!art || art !== proportionalArt(userAnswer)) return null;
+  return {
+    accepted: true,
+    verdict: 'both_correct',
+    verifiedCorrectAnswer: statedAnswer,
+    reason: 'Gleichwertiger Fachbegriff.',
+    source: 'fachbegriff',
   };
 }
 

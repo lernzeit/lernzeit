@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import { antwortenGleich } from '@/lib/meldungen';
 
 export type ReportReason = 
   | 'wrong_answer' 
@@ -48,7 +49,8 @@ export function useQuestionReport(): UseQuestionReportReturn {
         user_id: user.id,
         question_content: report.question,
         question_type: 'ai-generated',
-        feedback_type: report.reason,
+        // Antwort = Lösung: Die Lösung kann nicht falsch sein. Der Hinweis bleibt als „Sonstiges“ erhalten.
+        feedback_type: report.reason === 'wrong_answer' && antwortenGleich(report.statedAnswer, report.userAnswer) ? 'other' : report.reason,
         feedback_details: JSON.stringify({
           statedAnswer: report.statedAnswer,
           userAnswer: report.userAnswer,

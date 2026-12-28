@@ -16,7 +16,7 @@
 
 import { resolveProviderModel, isModelAvailableOn, estimateCost, isGemini3, type ProviderId } from './model-catalog.ts';
 import { loadModelConfig, logMetric, type ThinkingLevel } from './model-config.ts';
-import { billedOutputTokens, StreamUsage, type Usage } from './ai-usage.ts';
+import { ausgabeGrenze, billedOutputTokens, StreamUsage, type Usage } from './ai-usage.ts';
 import { notwegAnfrage, notwegErlaubt, versuchZeit } from './ki-notweg.ts';
 
 const GEMINI_GATEWAY = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
@@ -164,7 +164,8 @@ function buildBody(
     if (ctx.maxOutputTokens) body.max_tokens = ctx.maxOutputTokens;
   } else {
     if (level) body.reasoning = { effort: openRouterEffort(level) };
-    if (ctx.maxOutputTokens) body.max_tokens = ctx.maxOutputTokens;
+    const grenze = ausgabeGrenze(ctx.maxOutputTokens, level);
+    if (grenze) body.max_tokens = grenze;
     // Provider pinning only applies to models actually served by that provider
     // (e.g. Groq serves gpt-oss, not Gemini) — otherwise OpenRouter returns 404.
     if (ctx.providerRouting && !canonicalModel.startsWith('google/')) {
@@ -375,7 +376,7 @@ async function rufeNotweg(options: AiRequestOptions, ctx: AttemptContext, signal
     const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/ki-notweg`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${key}`, 'apikey': key, 'Content-Type': 'application/json' },
-      body: JSON.stringify(notwegAnfrage(options, ctx.thinkingLevel, ctx.maxOutputTokens)),
+      body: JSON.stringify(notwegAnfrage(options, ctx.thinkingLevel, ausgabeGrenze(ctx.maxOutputTokens, ctx.thinkingLevel ?? 'low'))),
       signal: abbruch.signal,
     });
     clearTimeout(zeit);

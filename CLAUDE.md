@@ -189,6 +189,19 @@ Supabase-Secrets gelöscht werden.
 - Lernplan-Fragen: nur Inhalte des Plans (Thema, Tages-Schwerpunkte, Foto-Stoff), bis zu drei
   Versuche, nie eine Ersatzfrage aus dem Cache.
 
+## Antwortprüfung und Meldungen (Stand 28.12.2026)
+
+- Nach „Prüfen“ steht die Antwort fest (`abgegebeneAntwortRef`, Eingaben gesperrt, solange `isValidatingAnswer`). Vorher ließ sie sich
+  während „Wird geprüft …“ ändern; „Erklärung“ bewertete die geänderte, schrieb Zeit gut und meldete `wrong_answer` mit gleicher Antwort
+  und Lösung (451 Meldungen seit 19.10.2026). Ältere Apps: `ai-explain` schreibt sie nicht mehr gut (`decided_by = 'nach_abgabe_geaendert'`).
+  Test: `npm run build && npm run test:antwort-sperre`.
+- Meldung mit gleicher Antwort und Lösung oder `verdict=both_correct` ist keine falsche Aufgabe: Regel `meldungen.ts` (wortgleich in
+  `src/lib/` und `_shared/`), genutzt in `cache-cleanup` und `analyze-feedback`. Alte Zeilen bleiben in der Tabelle; SQL-Zählungen von
+  `wrong_answer` (Cockpit) enthalten sie weiter.
+- `validate_answer` steht auf 128 Tokens; über OpenRouter zählt das Nachdenken mit, seit 06.11.2026 war jedes Urteil abgeschnitten
+  (`decided_by = 'unparsed'`) und Synonyme galten als falsch. `ausgabeGrenze()` gibt dort mindestens 512. Kontrolle: `unparsed` zählen.
+- antiproportional = indirekt/umgekehrt proportional entscheidet eine feste Regel (`fachbegriffAnswerCheck`), „−“ (U+2212) gilt als „-“.
+
 ## KI-Notweg Privatemode (Stand 26.12.2026)
 
 - Antworten weder Gemini noch OpenRouter, ruft `callAI` die Funktion `ki-notweg` auf (Privatemode, `deepseek-flash-latest`, Ersatz

@@ -25,6 +25,7 @@ import { callAI } from "../_shared/ai-client.ts";
 import {
   buildCheckPrompt,
   deterministicAnswerCheck,
+  fachbegriffAnswerCheck,
   franzoesischAnswerCheck,
   parseCheck,
   type AnswerCheck,
@@ -129,6 +130,10 @@ serve(async (req) => {
     const franzoesisch = franzoesischAnswerCheck(subject ? String(subject) : undefined, questionText, stated, given);
     if (franzoesisch) {
       return respond(franzoesisch, 'franzoesisch');
+    }
+    const fachbegriff = fachbegriffAnswerCheck(stated, given);
+    if (fachbegriff) {
+      return respond(fachbegriff, 'fachbegriff');
     }
     const deterministic = deterministicAnswerCheck(questionText, stated, given);
     if (deterministic) {

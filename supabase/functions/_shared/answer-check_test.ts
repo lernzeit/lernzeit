@@ -12,6 +12,7 @@ import { assertEquals } from 'https://deno.land/std@0.208.0/assert/mod.ts';
 import {
   acceptsUserAnswer,
   deterministicAnswerCheck,
+  fachbegriffAnswerCheck,
   looksEquivalent,
   parseCheck,
 } from './answer-check.ts';
@@ -64,6 +65,32 @@ Deno.test('looksEquivalent: Zahlformate und Einheiten', () => {
   assertEquals(looksEquivalent(' Hypotenuse ', 'hypotenuse'), true);
   assertEquals(looksEquivalent('20', '21'), false);
   assertEquals(looksEquivalent('Kathete', 'Hypotenuse'), false);
+});
+
+Deno.test('looksEquivalent: typografisches Minus, Leerzeichen, Terme', () => {
+  assertEquals(looksEquivalent('\u221230', '-30'), true);
+  assertEquals(looksEquivalent('\u221230', '30'), false);
+  assertEquals(looksEquivalent('30', '\u221230'), false);
+  assertEquals(looksEquivalent('16 x', '16x'), true);
+  assertEquals(looksEquivalent('2x', '16x'), false);
+  assertEquals(looksEquivalent('am  eating', 'am eating'), true);
+});
+
+Deno.test('nachgerechnet mit typografischem Minus', () => {
+  assertEquals(deterministicAnswerCheck('Berechne 10 \u2212 40', '\u221230', '-30')?.accepted, true);
+  assertEquals(deterministicAnswerCheck('Berechne 10 \u2212 40', '\u221230', '30')?.accepted, false);
+});
+
+Deno.test('gleichwertige Fachbegriffe: antiproportional = indirekt proportional', () => {
+  for (const [s, u] of [['indirekt proportional', 'Antiproportional '], ['indirekte Proportionalität', 'antiproportional'],
+    ['antiproportionale Zuordnung', 'indirekte proportionale Zuordnung'], ['umgekehrt proportional', 'antiproportional'],
+    ['direkt proportionale Zuordnung', 'proportional'], ['Proportionalität', 'proportional']]) {
+    assertEquals(fachbegriffAnswerCheck(s, u)?.accepted, true, `${s} / ${u}`);
+  }
+  for (const [s, u] of [['antiproportional', 'proportional'], ['direkt proportional', 'indirekt proportional'],
+    ['antiproportionale Zuordnung', 'proportionaler Dreisatz'], ['Summe', 'Produkt'], ['a = proportional', 'proportional']]) {
+    assertEquals(fachbegriffAnswerCheck(s, u), null, `${s} / ${u}`);
+  }
 });
 
 Deno.test('acceptsUserAnswer deckt genau die zwei Faelle ab', () => {
