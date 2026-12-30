@@ -29,6 +29,17 @@ on:
         description: 'Auch Datenbank-Migrationen anwenden (db push)'
         type: boolean
         default: false
+      alte_funktionen_loeschen:
+        description: 'Die Funktionen aus supabase/alte-funktionen.txt in Supabase löschen'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Zwei Pushes kurz nacheinander: nacheinander einspielen, damit der ältere Stand nie gewinnt
+concurrency:
+  group: supabase-deployment
 
 env:
   SUPABASE_PROJECT_REF: fsmgynpdfxkaiiuguqyr
@@ -127,3 +138,36 @@ jobs:
           set -euo pipefail
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
           supabase db push
+
+  alte_funktionen:
+    name: Alte Edge Functions löschen
+    # Nur von Hand. 49 Funktionen von 2025, die nicht mehr im Repo stehen, aber in Supabase weiterlaufen und nicht
+    # prüfen, wer sie aufruft (Sicherheits-Check 30.12.2026). Gelöscht wird nur, was in der Liste steht. Der
+    # Quelltext liegt in der Git-Geschichte.
+    if: github.event_name == 'workflow_dispatch' && inputs.alte_funktionen_loeschen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Löschen
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/functions"
+          kopf="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          curl -fsS -H "$kopf" "$api" | jq -r '.[].slug' > /tmp/live.txt
+          fehler=0
+          while read -r name; do
+            [ -n "$name" ] || continue
+            if [ -d "supabase/functions/$name" ]; then
+              echo "::error::$name steht im Repo und bleibt"; fehler=1
+            elif ! grep -qxF -- "$name" /tmp/live.txt; then
+              echo "schon weg: $name"
+            elif curl -fsS -X DELETE -H "$kopf" -o /dev/null "$api/$name"; then
+              echo "gelöscht: $name"
+            else
+              echo "::error::$name nicht gelöscht"; fehler=1
+            fi
+          done < supabase/alte-funktionen.txt
+          exit $fehler
