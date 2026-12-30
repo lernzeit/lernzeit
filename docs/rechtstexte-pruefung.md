@@ -86,6 +86,11 @@ pro Tag, Honigtopf-Feld). Ausführung in Stripe von Hand, siehe
    Das Muster wurde unverändert übernommen, um die Gesetzlichkeitsfiktion nicht
    zu gefährden.
 
+8. **Nachfrage per E-Mail (29.12.2026):** Eltern, deren Nutzung stockt, bekommen einmal eine Mail mit der Frage, was
+   gefehlt hat. Gestützt auf § 7 Abs. 3 UWG und EuGH, 13.11.2025, C-654/23 (Inteligo Media: auch ein kostenloses Konto kann
+   „Verkauf“ sein). Hinweis bei der Registrierung (`NachfrageHinweis.tsx`) und in jeder Mail. Konten ohne diesen Hinweis
+   bekommen keine Mail. Trägt das, und reicht der Wortlaut des Hinweises?
+
 Der Entwurf zur Werbemessung (`docs/datenschutz-entwurf.md`, § 8a) ist
 **nicht** eingearbeitet; er wartet weiter auf die Kanzlei.
 
