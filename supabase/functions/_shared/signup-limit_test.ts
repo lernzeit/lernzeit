@@ -8,7 +8,7 @@
  */
 
 import { assertEquals, assertNotEquals } from 'https://deno.land/std@0.208.0/assert/mod.ts';
-import { SIGNUP_LIMIT_PER_HOUR, enforceSignupLimit, originHash } from './signup-limit.ts';
+import { SIGNUP_LIMIT_PER_HOUR, enforceSignupLimit, herkunft, originHash } from './signup-limit.ts';
 
 // originHash faellt ohne Schluessel auf "unbekannt" zurueck — dann waeren alle
 // Hashes gleich und die Pruefung auf Unterscheidbarkeit liefe ins Leere. Der
@@ -22,26 +22,36 @@ const cors = { 'Access-Control-Allow-Origin': '*' };
 const reqMit = (ip: string) =>
   new Request('https://example.test', { headers: { 'x-forwarded-for': ip } });
 
-/** Zaehler-Attrappe: liefert `count`, merkt sich Einfuegungen. */
-function fakeDb(count: number, opts: { error?: string } = {}) {
+/** Zaehler-Attrappe: `vorher` Eintraege in der letzten Stunde, merkt sich Einfuegungen und Loeschungen. */
+function fakeDb(vorher: number, opts: { error?: string } = {}) {
   const inserts: unknown[] = [];
+  const geloescht: unknown[] = [];
   return {
     inserts,
+    geloescht,
     from() {
       return {
         select: () => ({
           eq: () => ({
             gte: () =>
               Promise.resolve(
-                opts.error ? { count: null, error: { message: opts.error } } : { count, error: null },
+                opts.error
+                  ? { count: null, error: { message: opts.error } }
+                  : { count: vorher + inserts.length - geloescht.length, error: null },
               ),
           }),
         }),
         insert: (row: unknown) => {
           inserts.push(row);
-          return Promise.resolve({ error: null });
+          return { select: () => ({ single: () => Promise.resolve({ data: { id: inserts.length }, error: null }) }) };
         },
-        delete: () => ({ lt: () => Promise.resolve({ error: null }) }),
+        delete: () => ({
+          lt: () => Promise.resolve({ error: null }),
+          eq: (_spalte: string, id: unknown) => {
+            geloescht.push(id);
+            return Promise.resolve({ error: null });
+          },
+        }),
       };
     },
   };
@@ -51,20 +61,29 @@ Deno.test('unter dem Kontingent: durchlassen und vermerken', async () => {
   const db = fakeDb(SIGNUP_LIMIT_PER_HOUR - 1);
   const res = await enforceSignupLimit(db, reqMit('203.0.113.7'), cors);
   assertEquals(res, null);
-  assertEquals(db.inserts.length, 1);
+  assertEquals([db.inserts.length, db.geloescht.length], [1, 0]);
 });
 
-Deno.test('genau am Kontingent: abweisen mit 429', async () => {
+Deno.test('genau am Kontingent: abweisen mit 429, der Versuch zaehlt nicht mit', async () => {
   const db = fakeDb(SIGNUP_LIMIT_PER_HOUR);
   const res = await enforceSignupLimit(db, reqMit('203.0.113.7'), cors);
   assertEquals(res?.status, 429);
-  assertEquals(db.inserts.length, 0);
+  assertEquals(db.geloescht, [1]);
 });
 
 Deno.test('darueber: ebenfalls abweisen', async () => {
   const db = fakeDb(SIGNUP_LIMIT_PER_HOUR + 50);
   const res = await enforceSignupLimit(db, reqMit('203.0.113.7'), cors);
   assertEquals(res?.status, 429);
+});
+
+Deno.test('gleichzeitige Aufrufe: hoechstens das Kontingent kommt durch', async () => {
+  const db = fakeDb(0);
+  const antworten = await Promise.all(
+    Array.from({ length: 40 }, () => enforceSignupLimit(db, reqMit('203.0.113.7'), cors)),
+  );
+  const durch = antworten.filter((r) => r === null).length;
+  assertEquals(durch <= SIGNUP_LIMIT_PER_HOUR, true, `${durch} durchgelassen`);
 });
 
 Deno.test('Zaehler nicht lesbar: durchlassen statt aussperren', async () => {
@@ -92,6 +111,28 @@ Deno.test('originHash: nimmt den ersten Eintrag der Weiterleitungskette', async 
   const direkt = await originHash(reqMit('203.0.113.7'));
   const kette = await originHash(reqMit('203.0.113.7, 70.41.3.18, 150.172.238.178'));
   assertEquals(direkt, kette);
+});
+
+Deno.test('erfundene Weiterleitung ergibt kein neues Kontingent', () => {
+  const mit = (xff: string) =>
+    herkunft(new Request('https://example.test', { headers: { 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': xff } }));
+  assertEquals([mit('1.1.1.1'), mit('2.2.2.2, 203.0.113.7')], ['203.0.113.7', '203.0.113.7']);
+});
+
+Deno.test('Adresse eines Workers ist niemandes Adresse', () => {
+  const r = new Request('https://example.test', {
+    headers: { 'cf-connecting-ip': '2a06:98c0:3600::103', 'x-forwarded-for': '203.0.113.7' },
+  });
+  assertEquals(herkunft(r), '203.0.113.7');
+});
+
+Deno.test('IPv6 zaehlt je Anschluss (/64)', () => {
+  const von = (ip: string) => herkunft(new Request('https://example.test', { headers: { 'cf-connecting-ip': ip } }));
+  assertEquals(von('2001:db8:1:2::1'), '2001:db8:1:2');
+  assertEquals(von('2001:0DB8:0001:0002:aaaa:bbbb:cccc:dddd'), '2001:db8:1:2');
+  assertEquals(von('2001:db8::1'), '2001:db8:0:0');
+  assertEquals(von('::ffff:203.0.113.7'), '203.0.113.7');
+  assertNotEquals(von('2001:db8:1:2::1'), von('2001:db8:1:3::1'));
 });
 
 Deno.test('ohne Adresse: gemeinsamer Zaehler statt gar keiner', async () => {

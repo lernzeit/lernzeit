@@ -6,6 +6,7 @@
  * statt Modelle. Inhalt unveraendert aus cache-prefill/index.ts uebernommen.
  */
 
+import { hatKontaktdaten } from './kontaktdaten.ts';
 import { ladeAktiveRegeln, regelBlock, waehleRegeln } from './prompt-regeln.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import {
@@ -369,6 +370,12 @@ export function parseAndValidate(
   const alles = JSON.stringify([questionText, parsed.task, parsed.options, parsed.correct_answer, parsed.hint]);
   if (hatZeichensalat(alles) || (subject === 'french' && fehlenAkzente(alles))) {
     console.warn('Zeichen kaputt oder Akzente fehlen:', questionText);
+    return null;
+  }
+
+  // Links und Kontaktdaten haben in einer Aufgabe nichts zu suchen
+  if (hatKontaktdaten(alles)) {
+    console.warn('Link oder Kontaktdaten:', questionText);
     return null;
   }
 

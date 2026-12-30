@@ -127,3 +127,12 @@ Deno.test('Lueckentext: der Satz mit der Luecke geht an die Pruefung', () => {
   // Ohne task bleibt der Prompt wie bisher.
   assert(!buildUserPrompt(q({ question_text: 'Was ist 12 + 7?', correct_answer: '19' })).includes('LÜCKENTEXT'));
 });
+
+Deno.test('Link oder Kontaktdaten: raus ohne Modellaufruf, auch bei Theoriefragen und in Optionen', () => {
+  for (const o of [
+    { question_text: 'Mehr dazu auf www.beispiel.de?', category: 'theory' },
+    { question_text: 'Wer hilft?', subject: 'german', options: ['Mama', 'Ruf an: 0170 1234567'], question_type: 'MULTIPLE_CHOICE', correct_answer: 0 },
+    { question_text: 'Setze ein.', task: 'Schreib mir auf WhatsApp ___', subject: 'german' },
+  ]) assertEquals(deterministicVerdict(q(o))?.ok, false, o.question_text);
+  assertEquals(deterministicVerdict(q({ question_text: 'Wann begann der Zweite Weltkrieg?', subject: 'history', category: 'theory' })), null);
+});

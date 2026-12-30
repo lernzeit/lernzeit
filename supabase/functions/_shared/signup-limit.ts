@@ -23,6 +23,32 @@
 export const SIGNUP_LIMIT_PER_HOUR = 10;
 
 /**
+ * Adresse, unter der gezaehlt wird (29.12.2026).
+ *
+ * Cloudflare vor Supabase weist eine mitgeschickte `cf-connecting-ip` ab (403)
+ * und ueberschreibt `x-real-ip` (beides am 30.12.2026 nachgeprueft). Der erste
+ * Eintrag in `x-forwarded-for` dagegen stammt vom Aufrufer, wenn er den Kopf
+ * mitschickt: Mit einer erfundenen Adresse je Aufruf war die Bremse wirkungslos.
+ *
+ * IPv6 zaehlt je /64: So viel hat ein einzelner Anschluss, sonst waere jede
+ * seiner Adressen ein neues Kontingent.
+ */
+export function herkunft(req: Request): string {
+  const cloudflare = req.headers.get("cf-connecting-ip")?.trim() ?? "";
+  // 2a06:98c0:3600::103 steht dort bei Aufrufen aus einem Worker, das ist niemandes Adresse
+  const ip = cloudflare && !cloudflare.startsWith("2a06:98c0:3600:")
+    ? cloudflare
+    : (req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  if (!ip.includes(":") || ip.includes(".")) return ip.slice(ip.lastIndexOf(":") + 1);
+
+  const [kopf, ende] = ip.toLowerCase().split("::");
+  const links = kopf ? kopf.split(":") : [];
+  const rechts = ende ? ende.split(":") : [];
+  const nullen = ende === undefined ? 0 : Math.max(0, 8 - links.length - rechts.length);
+  return [...links, ...Array(nullen).fill("0"), ...rechts].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":");
+}
+
+/**
  * Pseudonymisiert die Herkunftsadresse.
  *
  * Gespeichert wird ausschliesslich ein HMAC, nie die Adresse selbst: Gezaehlt
@@ -34,11 +60,7 @@ export const SIGNUP_LIMIT_PER_HOUR = 10;
  * Zaehler. Das ist Absicht: lieber ein gemeinsames Kontingent als gar keins.
  */
 export async function originHash(req: Request): Promise<string> {
-  const raw =
-    req.headers.get("x-forwarded-for") ??
-    req.headers.get("x-real-ip") ??
-    "";
-  const ip = raw.split(",")[0].trim();
+  const ip = herkunft(req);
   if (!ip) return "unbekannt";
 
   const secret =
@@ -81,6 +103,18 @@ export async function enforceSignupLimit(
     const hash = await originHash(req);
     const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
+    // Erst eintragen, dann zaehlen: Andersherum sahen gleichzeitige Aufrufe alle
+    // denselben alten Stand und kamen gemeinsam durch.
+    const { data: eintrag, error: eintragFehler } = await supabaseAdmin
+      .from("signup_attempts")
+      .insert({ origin_hash: hash })
+      .select("id")
+      .single();
+    if (eintragFehler) {
+      console.warn("[confirm-child-account] Zaehler nicht beschreibbar:", eintragFehler.message);
+      return null;
+    }
+
     const { count, error } = await supabaseAdmin
       .from("signup_attempts")
       .select("id", { count: "exact", head: true })
@@ -92,8 +126,10 @@ export async function enforceSignupLimit(
       return null;
     }
 
-    if ((count ?? 0) >= SIGNUP_LIMIT_PER_HOUR) {
+    if ((count ?? 0) > SIGNUP_LIMIT_PER_HOUR) {
       console.warn(`[confirm-child-account] Kontingent erschoepft (${count})`);
+      // Abgewiesene Versuche zaehlen nicht, sonst liefe die Stunde nie ab
+      await supabaseAdmin.from("signup_attempts").delete().eq("id", eintrag.id);
       return new Response(
         JSON.stringify({
           error:
@@ -102,8 +138,6 @@ export async function enforceSignupLimit(
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-
-    await supabaseAdmin.from("signup_attempts").insert({ origin_hash: hash });
 
     // Aufraeumen nebenher — die Tabelle ist ein Zaehlwerk, kein Archiv.
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();

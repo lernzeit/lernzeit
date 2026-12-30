@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { pruefeKinderkonto } from "../_shared/kinderkonto.ts";
 import { enforceSignupLimit } from "../_shared/signup-limit.ts";
 
 const corsHeaders = {
@@ -6,6 +7,15 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+/**
+ * Legt ein Kinderkonto ohne E-Mail-Adresse an. Ein Kind darf sich seit 08/2026 auch ohne Einladungscode registrieren,
+ * eine Berechtigung laesst sich hier also nicht pruefen. Weil die Admin-API die Ratenbegrenzung von Supabase Auth
+ * umgeht, gilt die eigene Bremse fuer jeden Aufruf – und zwar VOR der Code-Pruefung: Bis 30.12.2026 kam die zuerst,
+ * damit liessen sich die sechsstelligen Codes hier unbegrenzt durchprobieren.
+ */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -17,155 +27,61 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { email, password, name, grade, username, invitationCode } = await req.json();
+    const konto = pruefeKinderkonto(await req.json().catch(() => null));
+    if ("fehler" in konto) return json({ error: konto.fehler }, 400);
 
-    // ── Wer darf hier Konten anlegen? ────────────────────────────────────────
-    //
-    // Zwei Aufrufer sind vorgesehen:
-    //
-    //   1. Ein angemeldeter Elternteil legt ein Kinderkonto an.
-    //   2. Ein Kind registriert sich selbst — ohne E-Mail-Adresse und seit
-    //      08/2026 ausdruecklich auch ohne Einladungscode.
-    //
-    // Fall 2 hat damit KEINE Berechtigung mehr, die sich pruefen liesse. Das ist
-    // so gewollt, hat aber eine Folge: Diese Funktion legt Konten ueber die
-    // Admin-API mit email_confirm=true an und umgeht damit die Ratenbegrenzung
-    // von Supabase Auth. Ohne eigene Bremse erzeugt sie Konten fuer jeden, der
-    // den oeffentlichen anon-Schluessel kennt — und der steckt in jedem
-    // ausgelieferten App-Bundle.
-    //
-    // Deshalb: Ein angemeldeter Elternteil kommt unbegrenzt durch, alle anderen
-    // gegen ein Kontingent je Herkunft und Stunde. Ein mitgeschickter Code muss
-    // weiterhin stimmen — er ist jetzt ein Nachweis, keine Voraussetzung.
-    const authHeader = req.headers.get("Authorization");
-    let isParent = false;
-
-    if (authHeader?.startsWith("Bearer ")) {
-      const sbAnon = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_ANON_KEY")!
-      );
-      const { data: authData } = await sbAnon.auth.getUser(
-        authHeader.replace("Bearer ", "")
-      );
-      if (authData?.user) {
-        const { data: callerProfile } = await supabaseAdmin
-          .from("profiles")
-          .select("role")
-          .eq("id", authData.user.id)
-          .maybeSingle();
-        if (!callerProfile || callerProfile.role !== "parent") {
-          // Angemeldet, aber kein Elternteil: bewusst abweisen.
-          return new Response(
-            JSON.stringify({ error: "Forbidden" }),
-            { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-        isParent = true;
-      }
-    }
+    const blocked = await enforceSignupLimit(supabaseAdmin, req, corsHeaders);
+    if (blocked) return blocked;
 
     // Ein Code ist optional. Wird einer mitgeschickt, muss er stimmen — sonst
     // scheitert das Kind spaeter beim Verknuepfen und versteht nicht, warum.
-    const code = typeof invitationCode === "string" ? invitationCode.trim() : "";
-
-    if (code) {
-      if (!/^\d{6}$/.test(code)) {
-        return new Response(
-          JSON.stringify({ error: "Der Einladungscode besteht aus 6 Ziffern." }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
+    if (konto.code) {
       const { data: codeRow } = await supabaseAdmin
         .from("invitation_codes")
-        .select("id, expires_at, is_used")
-        .eq("code", code)
+        .select("id")
+        .eq("code", konto.code)
+        .eq("is_used", false)
+        .gt("expires_at", new Date().toISOString())
+        .limit(1)
         .maybeSingle();
 
-      const codeValid =
-        !!codeRow &&
-        codeRow.is_used !== true &&
-        !!codeRow.expires_at &&
-        new Date(codeRow.expires_at).getTime() > Date.now();
-
-      if (!codeValid) {
+      if (!codeRow) {
         console.warn("[confirm-child-account] Einladungscode abgelehnt");
-        return new Response(
-          JSON.stringify({
-            error: "Dieser Einladungscode ist ungültig oder abgelaufen. Bitte lass dir von deinen Eltern einen neuen geben.",
-          }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return json({
+          error: "Dieser Einladungscode ist ungültig oder abgelaufen. Bitte lass dir von deinen Eltern einen neuen geben.",
+        }, 400);
       }
     }
 
-    // Missbrauchsbremse — greift nur bei anonymen Aufrufen.
-    if (!isParent) {
-      const blocked = await enforceSignupLimit(supabaseAdmin, req, corsHeaders);
-      if (blocked) return blocked;
-    }
-
-    // Validate required fields
-    if (!email || !password || !username) {
-      return new Response(
-        JSON.stringify({ error: "email, password, and username are required" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Only allow @lernzeit.internal emails
-    if (!email.endsWith("@lernzeit.internal")) {
-      return new Response(
-        JSON.stringify({ error: "Only internal child accounts can be created this way" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Server-side username uniqueness check (authoritative)
+    // "_" ist in LIKE ein Platzhalter: Ohne die Schraegstriche galt "max_1" als vergeben, sobald es "maxa1" gab
     const { data: existing } = await supabaseAdmin
       .from("profiles")
       .select("id")
-      .ilike("username", username)
+      .ilike("username", konto.username.replace(/_/g, "\\_"))
       .limit(1);
-
-    if (existing && existing.length > 0) {
-      return new Response(
-        JSON.stringify({ error: "Dieser Benutzername ist bereits vergeben." }),
-        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    if (existing && existing.length > 0) return json({ error: "Dieser Benutzername ist bereits vergeben." }, 409);
 
     // Create user with admin API - auto-confirmed, no email sent
     const { data: userData, error: createError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password,
+      email: konto.email,
+      password: konto.password,
       email_confirm: true,
       user_metadata: {
-        name: name || username,
+        name: konto.name,
         role: "child", // hardcoded — never trust client
-        grade: grade || 1,
-        username: username.toLowerCase(),
+        grade: konto.grade,
+        username: konto.username,
       },
     });
 
     if (createError) {
       console.error("[confirm-child-account] createUser error:", createError);
-      return new Response(
-        JSON.stringify({ error: "Konto konnte nicht erstellt werden." }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ error: "Konto konnte nicht erstellt werden." }, 400);
     }
 
-    return new Response(
-      JSON.stringify({ success: true, user_id: userData.user.id }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ success: true, user_id: userData.user.id });
   } catch (err) {
     console.error("[confirm-child-account] error:", err);
-    return new Response(
-      JSON.stringify({ error: "Ein unerwarteter Fehler ist aufgetreten." }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ error: "Ein unerwarteter Fehler ist aufgetreten." }, 500);
   }
 });

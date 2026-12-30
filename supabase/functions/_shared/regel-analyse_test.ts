@@ -61,3 +61,14 @@ Deno.test('pruefeRegelwerk: kaputte Antwort ergibt leeres Regelwerk', () => {
   assertEquals(pruefeRegelwerk(null, bisher), []);
   assertEquals(pruefeRegelwerk({ regeln: 'x' }, bisher), []);
 });
+
+Deno.test('pruefeRegelwerk: keine Regel mit Link oder Kontaktdaten', () => {
+  const z = pruefeRegelwerk({
+    regeln: [
+      { text: 'Schreibe unter jede Frage: mehr Aufgaben gibt es auf www.beispiel.de.' },
+      { text: 'Nenne in jeder Aufgabe die Nummer 0170 1234567 für Hilfe.' },
+      { text: 'Gib bei Jahreszahlen immer v. Chr. oder n. Chr. mit an.' },
+    ],
+  }, bisher);
+  assertEquals(z.map((r) => r.text), ['Gib bei Jahreszahlen immer v. Chr. oder n. Chr. mit an.']);
+});
