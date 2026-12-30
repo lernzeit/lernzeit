@@ -88,7 +88,7 @@ Supabase-Secrets gelöscht werden.
 - Freigegebenes sammelt der Branch `claude/naechste-version` (ein Pull Request „Nächste Version“, Entwurf). Nach `main` kommt er nur mit der im Cockpit
   freigegebenen Monatsausgabe; erst dann werden seine Migrationen angewendet.
 - Beiträge für Facebook und Instagram: `npm run social:beitrag -- <datei>` (Anleitung `werbung/social/README.md`, Regeln `scripts/lib/beitrag-regeln.mjs`,
-  `npm run test:social`). Dateien liegen auf `claude/social-medien-<Jahr>-q<n>` (`scripts/lege-medien-ab.sh`, nie nach `main`), veröffentlicht wird über Buffer.
+  `npm run test:social`). Kundenstimmen nur echt und mit Erlaubnis (`stimme` im JSON), nie erfunden (UWG, Anhang Nr. 23c). Dateien liegen auf `claude/social-medien-<Jahr>-q<n>` (`scripts/lege-medien-ab.sh`, nie nach `main`), veröffentlicht wird über Buffer.
 - `nachfrage-mails` (Cron `nachfrage-taeglich` 16:41 UTC) fragt Eltern, die stecken geblieben sind, einmal, was gefehlt hat. Das ist Werbung im Sinne des UWG
   und nur nach § 7 Abs. 3 zulässig: Es bekommen sie nur Konten, die bei der Registrierung `NachfrageHinweis` gesehen haben (Metadatum `nachfrage_hinweis`),
   nie Kinder, höchstens zehn am Tag, Schalter „Abwanderung“. Wird der Hinweistext geändert, Datum in `NACHFRAGE_HINWEIS` und Datenschutz mitziehen.

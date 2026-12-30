@@ -1,9 +1,9 @@
 /**
  * Regeln fuer Beitraege auf Facebook und Instagram.
  *
- * Diese Beitraege gehen ohne Freigabe online (Entscheidung des Betreibers vom
- * 29.12.2026). Deshalb prueft diese Datei streng: Ein Fehler verhindert den
- * Beitrag, ein Hinweis soll den Agenten zum Umschreiben bringen.
+ * Diese Beitraege gehen ohne Einzelfreigabe online. Deshalb prueft diese Datei
+ * streng: Ein Fehler verhindert den Beitrag, ein Hinweis soll den Agenten zum
+ * Umschreiben bringen.
  *
  * Die Werberegeln aus supabase/functions/_shared/ad-rules.ts gelten mit; nur
  * Regeln, die fuer Anzeigen gedacht sind (Siezen, Laenge), bleiben weg.
@@ -48,6 +48,13 @@ const VERBOTEN = [
   ['Automatische Freigabe', /automatisch (?:frei|genehmigt)|gibt (?:die )?Zeit automatisch/i,
     'Genehmigen ist immer ein Schritt der Eltern (docs/funktionsstand.md).'],
 ];
+
+/**
+ * Klingt wie eine Kundenstimme. Erlaubt sind nur echte Aussagen mit Erlaubnis; erfundene sind irrefuehrend und
+ * immer unzulaessig (UWG, Anhang Nr. 23c), auch mit KI-Hinweis.
+ */
+const KUNDENSTIMME = /\b(?:Kundenstimmen?|Elternstimmen?|Echte Stimmen?|Testimonials?|Erfahrungsberichte?|Rezension(?:en)?|Kundenbewertung(?:en)?)\b|[★⭐]|\b\d(?:,\d)? Sterne\b|\b(?:seit (?:wir|ich) LernZeit|dank LernZeit|LernZeit hat (?:uns|mir|unser\w*))\b|\b(?:sagt|schreibt|berichtet) (?:eine? )?(?:Mutter|Vater|Mama|Papa|Nutzerin|Nutzer|Kundin|Kunde|Familie)\b/i;
+const mitErlaubnis = (s) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(s?.karte ?? '') && /^20\d\d-\d\d-\d\d$/.test(s?.erlaubnis ?? '');
 
 const HINWEISE = [
   [/nicht nur\b[^.]*\bsondern auch/i, '„Nicht nur …, sondern auch …“ klingt nach KI-Text.'],
@@ -104,7 +111,12 @@ export function pruefeBeitrag(b, pruefeMotiv) {
   const ersteZeile = text.split('\n')[0];
   if (ersteZeile.length > 125) hinweise.push('Erste Zeile ist länger als 125 Zeichen und wird abgeschnitten.');
 
+  const echteStimme = mitErlaubnis(b.stimme);
+  if ((b.stimme || KUNDENSTIMME.test(alles)) && !echteStimme) {
+    fehler.push('Kundenstimme: nur echte Aussagen, mit stimme.karte (freigegebene Karte) und stimme.erlaubnis (Datum). Nie erfinden.');
+  }
   for (const [name, muster, warum] of VERBOTEN) {
+    if (name === 'Person' && echteStimme) continue;
     const treffer = alles.match(muster);
     if (treffer) fehler.push(`${name}: „${treffer[0]}“. ${warum}`);
   }

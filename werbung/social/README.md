@@ -18,5 +18,9 @@ Gemeinsame Felder: `schluessel` (Kleinbuchstaben, Ziffern, Bindestrich), `vorlag
 | `satz` | `bild` | `oben`, `satz` (≤ 150), `notiz`, `quelle`, `stimmung` |
 | `chat` | `reel`, `bild` | `oben`, `nachrichten` (3 bis 7, `von`: `kind` oder `eltern`, `text` ≤ 90), `notiz`, `stimmung` |
 
+**Stimmen:** Aussagen von Eltern oder Kindern nur, wenn sie echt sind und die Person zugestimmt hat. Dann zusätzlich `"stimme": {"karte": "<id der freigegebenen Karte>", "erlaubnis": "JJJJ-MM-TT"}`,
+im `satz` der Wortlaut, in `quelle` z. B. „Eine Mutter, per Nachricht, mit Erlaubnis“. Erfundene Stimmen, Sterne und Bewertungen lehnt die Prüfung ab, auch mit KI-Hinweis.
+Erkennbar erfunden und erlaubt: `oben: "Klecksi erzählt"`, die Figur spricht in Ich-Form.
+
 `stimmung` ist Klecksis Gesicht: `froh`, `denkt`, `mut` oder `jubel`. Bei Rechenaufgaben rechnet das Skript nach und lehnt ab, wenn nicht genau die markierte Antwort stimmt.
 Alle Regeln stehen in `scripts/lib/beitrag-regeln.mjs`, Tests: `npm run test:social`.
