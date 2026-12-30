@@ -1,4 +1,4 @@
-// E-Mail an ein Elternteil, wenn die Mitteilung zu einer Bildschirmzeit-Anfrage niemanden erreicht hat (send-push).
+// E-Mails an Eltern, wenn eine wichtige Mitteilung kein Gerät erreicht hat (send-push).
 import { htmlSicher } from './mail-text.ts';
 
 export interface AnfrageMail {
@@ -10,10 +10,8 @@ export interface AnfrageMail {
   anfrageId: string;
 }
 
-export function anfrageMail(a: AnfrageMail): { betreff: string; html: string } {
-  return {
-    betreff: `📱 ${a.kindName} möchte Bildschirmzeit`,
-    html: `
+/** Kopf und Fuß aller Mails dieser Datei; `inhalt` ist fertiges HTML. */
+const rahmen = (titel: string, inhalt: string) => `
 <!DOCTYPE html>
 <html lang="de" dir="ltr">
 <head>
@@ -25,7 +23,18 @@ export function anfrageMail(a: AnfrageMail): { betreff: string; html: string } {
     <div style="background-color: hsl(187, 85%, 53%); padding: 24px 25px; border-radius: 12px 12px 0 0;">
       <p style="color: #ffffff; font-size: 22px; font-weight: bold; margin: 0; letter-spacing: -0.5px;">📖 LernZeit</p>
     </div>
-    <h1 style="font-size: 22px; font-weight: bold; color: hsl(240, 10%, 15%); margin: 24px 25px 12px; padding: 0;">Bildschirmzeit-Anfrage</h1>
+    <h1 style="font-size: 22px; font-weight: bold; color: hsl(240, 10%, 15%); margin: 24px 25px 12px; padding: 0;">${titel}</h1>${inhalt}
+    <div style="font-size: 12px; color: hsl(240, 5%, 65%); margin: 0; padding: 16px 25px; border-top: 1px solid hsl(240, 20%, 92%); text-align: center;">
+      <span style="font-weight: bold; color: hsl(187, 85%, 53%);">LernZeit</span> – Dein persönlicher Lern-Assistent
+    </div>
+  </div>
+</body>
+</html>`.trim();
+
+export function anfrageMail(a: AnfrageMail): { betreff: string; html: string } {
+  return {
+    betreff: `📱 ${a.kindName} möchte Bildschirmzeit`,
+    html: rahmen('Bildschirmzeit-Anfrage', `
     <p style="font-size: 15px; color: hsl(240, 5%, 45%); line-height: 1.6; margin: 0 25px 20px;">
       <strong>${htmlSicher(a.kindName)}</strong> hat fleißig gelernt und möchte Bildschirmzeit einlösen:
     </p>
@@ -42,13 +51,24 @@ export function anfrageMail(a: AnfrageMail): { betreff: string; html: string } {
     </div>
     <p style="font-size: 13px; color: hsl(240, 5%, 65%); margin: 0 25px 24px; line-height: 1.5;">
       Öffne die LernZeit App, um die Anfrage zu genehmigen oder abzulehnen.
+    </p>`),
+  };
+}
+
+/** Ein weiteres Elternteil hat sich mit dem Kind verbunden: Hinweis an die bisherigen (30.12.2026). */
+export function elternteilNeuMail(a: { kindName: string; neuName: string }): { betreff: string; html: string } {
+  const kind = htmlSicher(a.kindName);
+  const absatz = 'font-size: 15px; color: hsl(240, 5%, 45%); line-height: 1.6; margin: 0 25px 20px;';
+  return {
+    betreff: `👥 Neues Elternteil bei ${a.kindName}`,
+    html: rahmen('Ein weiteres Elternteil ist verbunden', `
+    <p style="${absatz}">
+      ${a.neuName ? `Das Konto <strong>${htmlSicher(a.neuName)}</strong>` : 'Ein weiteres Konto'} ist jetzt mit <strong>${kind}</strong> verbunden. Es kann Bildschirmzeit genehmigen und Regeln ändern.
     </p>
-    <div style="font-size: 12px; color: hsl(240, 5%, 65%); margin: 0; padding: 16px 25px; border-top: 1px solid hsl(240, 20%, 92%); text-align: center;">
-      <span style="font-weight: bold; color: hsl(187, 85%, 53%);">LernZeit</span> – Dein persönlicher Lern-Assistent
-    </div>
-  </div>
-</body>
-</html>`.trim(),
+    <p style="${absatz}">Kennst du das Konto? Dann musst du nichts tun.</p>
+    <p style="${absatz}">
+      Kennst du es nicht? Öffne in LernZeit „Kinder“ → ${kind} → „Konto“ und trenne es dort. Findest du es dort nicht, antworte einfach auf diese E-Mail.
+    </p>`),
   };
 }
 

@@ -152,6 +152,21 @@ for (const datei of ['franzoesisch.ts', 'meldungen.ts']) {
   }
 }
 
+// Regeln, die nur mit Premium gelten: Server (Zurücksetzen) und Datenbank (Schreibschutz) müssen dieselben kennen.
+{
+  const ordner = new URL('../supabase/migrations/', import.meta.url);
+  const sql = readdirSync(ordner).sort().map((d) => readFileSync(new URL(d, ordner), 'utf8'))
+    .filter((t) => t.includes('function public.kind_einstellungen_absichern')).pop();
+  const inSql = JSON.parse(sql.match(/v_vorgabe constant jsonb := '([^']+)'/)[1]);
+  const ts = readFileSync(join(wurzel, '_shared', 'premium-stand.ts'), 'utf8').match(/REGELN_OHNE_PREMIUM = \{([^}]+)\}/)[1];
+  const inTs = Object.fromEntries([...ts.matchAll(/(\w+): (\w+)/g)].map(([, k, v]) => [k, JSON.parse(v)]));
+  const sortiert = (o) => JSON.stringify(Object.entries(o).sort());
+  if (sortiert(inSql) !== sortiert(inTs)) {
+    console.error('REGELN_OHNE_PREMIUM (premium-stand.ts) und kind_einstellungen_absichern (Migration) sind verschieden.');
+    process.exit(1);
+  }
+}
+
 const arbeitsordner = mkdtempSync(join(tmpdir(), 'lernzeit-edge-'));
 let bestanden = 0;
 const fehlgeschlagen = [];

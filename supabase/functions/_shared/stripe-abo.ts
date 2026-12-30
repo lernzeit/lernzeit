@@ -115,16 +115,17 @@ interface StripeLesen<A> {
  *
  * Zuerst der Kunde aus unserer Tabelle, dann alle mit der E-Mail des Kontos. Nur über die E-Mail ging es schief,
  * sobald sie bei Stripe oder LernZeit geändert war (Abo „weg“, Zahlung lief weiter) oder zwei Kunden mit derselben
- * E-Mail existierten: Geprüft wurde nur der erste.
+ * E-Mail existierten: Geprüft wurde nur der erste. `zaehlt` lässt nur bestimmte Abos gelten, z. B. `verlaengertSich`.
  */
 export async function kundeMitAbo<A extends { status: string }>(
   stripe: StripeLesen<A>,
   wer: { kunde?: string | null; email?: string | null },
   status?: string[],
+  zaehlt: (abo: A) => boolean = () => true,
 ): Promise<{ kunde: string | null; abo: A | null }> {
   const aboVon = async (customer: string): Promise<A | null> => {
     try {
-      return zugangsAbo((await stripe.subscriptions.list({ customer, status: 'all', limit: 10 })).data, status);
+      return zugangsAbo((await stripe.subscriptions.list({ customer, status: 'all', limit: 10 })).data.filter(zaehlt), status);
     } catch (e) {
       // Gemerkter Kunde existiert bei Stripe nicht (mehr)
       if ((e as { code?: string } | null)?.code === 'resource_missing') return null;

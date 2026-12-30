@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { anfrageBeantworten } from '../_shared/anfrage-beantworten.ts';
+import { type Anfrage, zusammenfassen } from '../_shared/anfragen.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -223,15 +224,6 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
   const totalClaimedToday = pendingMinutesToday + approvedMinutesToday;
   const remainingDailyLimit = Math.max(0, dailyLimit - totalClaimedToday);
 
-  if (remainingDailyLimit < 1) {
-    return new Response(JSON.stringify({
-      error: `Dein Tageslimit von ${dailyLimit} Minuten ist für heute bereits ausgeschöpft.`
-    }), {
-      status: 400,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
-  }
-
   // Canonical availability calculation:
   // sum all today's session seconds, convert once to minutes, add today's achievement minutes,
   // then subtract all today's pending + approved requests.
@@ -280,17 +272,23 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
   const reiseBonusMinuten = reiseSeiten?.reduce((sum: number, s: any) =>
     sum + (Number(s.bonus_minuten) || 0), 0) || 0;
 
+  // Frei-Minuten aus dem Adventskalender, am Tag des Öffnens (01.11.2026). Die App zählt sie mit
+  // (screenTimeCalculation.ts); hier fehlten sie bis 30.12.2026, die Anfrage wurde stillschweigend kleiner.
+  const { data: adventTueren } = await supabase
+    .from('advent_tueren')
+    .select('menge')
+    .eq('child_id', childId)
+    .eq('art', 'minuten')
+    .gte('geoeffnet_am', todayStartIso)
+    .lt('geoeffnet_am', todayEndIso);
+  const adventMinuten = adventTueren?.reduce((sum: number, t: any) => sum + (Number(t.menge) || 0), 0) || 0;
+
   const achievementMinutes = (todayAchievements?.reduce((sum: number, ua: any) =>
-    sum + (ua.achievements_template?.reward_minutes || 0), 0) || 0) + reiseBonusMinuten;
+    sum + (ua.achievements_template?.reward_minutes || 0), 0) || 0) + reiseBonusMinuten + adventMinuten;
 
   const rawEarnedMinutes = sessionMinutes + achievementMinutes;
   const cappedEarnedMinutes = Math.min(rawEarnedMinutes, dailyLimit);
   const canonicalAvailableMinutes = Math.max(0, cappedEarnedMinutes - totalClaimedToday);
-  const effectiveRequestedMinutes = Math.min(
-    requestedMinutes as number,
-    canonicalAvailableMinutes,
-    remainingDailyLimit,
-  );
   const serverEarnedMinutes = cappedEarnedMinutes;
 
   console.log('Available minutes (canonical UTC validation):', {
@@ -307,40 +305,28 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
     remainingDailyLimit,
     canonicalAvailableMinutes,
     requestedMinutes,
-    effectiveRequestedMinutes,
   });
 
-  if (effectiveRequestedMinutes < 1) {
-    return new Response(JSON.stringify({
-      error: `Nicht genügend verdiente Minuten verfügbar. Aktuell sind ${canonicalAvailableMinutes} Minuten verfügbar.`
-    }), {
-      status: 400,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
-  }
+  const zuWenig = () => new Response(JSON.stringify({
+    error: remainingDailyLimit < 1
+      ? `Dein Tageslimit von ${dailyLimit} Minuten ist für heute bereits ausgeschöpft.`
+      : `Nicht genügend verdiente Minuten verfügbar. Aktuell sind ${canonicalAvailableMinutes} Minuten verfügbar.`
+  }), {
+    status: 400,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+  });
 
-  if (effectiveRequestedMinutes !== (requestedMinutes as number)) {
-    console.log('Adjusting requested minutes to current canonical availability', {
-      childId,
-      requestedMinutes,
-      effectiveRequestedMinutes,
-      canonicalAvailableMinutes,
-      remainingDailyLimit,
-    });
-  }
-
-  // Create the request using server-side calculated earned minutes only
-  const { data: request, error } = await supabase
-    .from('screen_time_requests')
-    .insert({
-      child_id: childId,
-      parent_id: parentId,
-      requested_minutes: effectiveRequestedMinutes,
-      earned_minutes: serverEarnedMinutes,
-      request_message: sanitizedMessage
-    })
-    .select()
-    .single();
+  // Anlegen in der Datenbank, nacheinander je Kind: Zwei gleichzeitige Anfragen belegten sonst mehr Minuten, als
+  // verdient sind. Schickt die App dieselbe Anfrage an ein zweites Elternteil, kommt die vorhandene zurück – alle
+  // Elternteile sehen und beantworten sie. Deshalb hier auch dann aufrufen, wenn schon nichts mehr übrig ist.
+  const { data: angelegt, error } = await supabase.rpc('anfrage_anlegen', {
+    p_kind: childId,
+    p_eltern: parentId,
+    p_minuten: Math.floor(requestedMinutes),
+    p_verdient: serverEarnedMinutes,
+    p_nachricht: sanitizedMessage,
+    p_tag_ab: todayStartIso,
+  });
 
   if (error) {
     console.error('Database insert error:', error);
@@ -349,6 +335,24 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     });
   }
+  const request = (angelegt as any[] | null)?.[0];
+  if (!request) return zuWenig();
+  if (request.parent_id !== parentId) {
+    return new Response(JSON.stringify({
+      success: true,
+      request,
+      validation: {
+        dailyLimit,
+        totalClaimedToday,
+        availableMinutes: canonicalAvailableMinutes,
+        requestedMinutesApplied: request.requested_minutes,
+      },
+      deep_links: generateDeepLinks(request.requested_minutes)
+    }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+  }
+  const effectiveRequestedMinutes: number = request.requested_minutes;
 
   // Update daily request summary
   await supabase
@@ -462,15 +466,22 @@ async function getRequests(supabase: any, userId: string, body: Record<string, u
     });
   }
 
-  let query = supabase.from('screen_time_requests').select('*');
-
-  if (role === 'child') {
-    query = query.eq('child_id', userId);
-  } else if (role === 'parent') {
-    query = query.eq('parent_id', userId);
+  let wer = [userId];
+  if (role === 'parent') {
+    // Alle Anfragen der verknüpften Kinder, auch wenn ein anderes Elternteil gefragt wurde
+    const { data: kinder } = await supabase
+      .from('parent_child_relationships').select('child_id').eq('parent_id', userId);
+    wer = (kinder ?? []).map((k: any) => k.child_id);
+    if (!wer.length) {
+      return new Response(JSON.stringify({ requests: [] }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
   }
 
-  const { data: requests, error } = await query.order('created_at', { ascending: false });
+  // Die neuesten 1000 (Obergrenze von PostgREST)
+  const { data: zeilen, error } = await supabase
+    .from('screen_time_requests').select('*').in('child_id', wer).order('created_at', { ascending: false });
 
   if (error) {
     console.error('Database query error:', error);
@@ -479,6 +490,8 @@ async function getRequests(supabase: any, userId: string, body: Record<string, u
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     });
   }
+  // Beim Kind fasst die App selbst zusammen
+  const requests = role === 'parent' ? zusammenfassen(zeilen as Anfrage[], userId) : zeilen;
 
   return new Response(JSON.stringify({ requests }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' }

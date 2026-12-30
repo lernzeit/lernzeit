@@ -6,7 +6,7 @@ export function htmlSicher(text: string): string {
 }
 
 /** Name fuer Betreff und Text: eine Zeile, keine Adressen, hoechstens 40 Zeichen. */
-export function nameFuerMail(name: unknown): string {
+export function nameFuerMail(name: unknown, ersatz = 'Dein Kind'): string {
   const sauber = (typeof name === 'string' ? name : '')
     .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
     .replace(/\S*(?:https?:|www\.|:\/\/|@)\S*/gi, ' ')
@@ -15,5 +15,5 @@ export function nameFuerMail(name: unknown): string {
     .trim()
     .slice(0, 40)
     .trim();
-  return sauber || 'Dein Kind';
+  return sauber || ersatz;
 }

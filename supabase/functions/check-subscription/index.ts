@@ -5,7 +5,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
-import { premiumLautTabelle } from "../_shared/premium-stand.ts";
+import { premiumLautTabelle, REGELN_OHNE_PREMIUM } from "../_shared/premium-stand.ts";
 import { plusMonate } from "../_shared/revenuecat.ts";
 import { aboZeiten, kundeMitAbo, type StripeAboAusschnitt } from "../_shared/stripe-abo.ts";
 
@@ -42,55 +42,6 @@ function toISOString(value: unknown): string | null {
   return null;
 }
 
-// Default values matching the DB column defaults
-const DEFAULT_CHILD_SETTINGS = {
-  weekday_max_minutes: 30,
-  weekend_max_minutes: 60,
-  math_seconds_per_task: 30,
-  german_seconds_per_task: 30,
-  english_seconds_per_task: 30,
-  geography_seconds_per_task: 30,
-  history_seconds_per_task: 30,
-  latin_seconds_per_task: 30,
-  french_seconds_per_task: 30,
-  chemistry_seconds_per_task: 30,
-  biology_seconds_per_task: 30,
-  physics_seconds_per_task: 30,
-};
-
-/**
- * Resets premium settings for all children of a parent when subscription lapses.
- * - child_settings → default values
- * - child_subject_visibility → deleted (all subjects become visible by default)
- */
-async function resetPremiumSettings(supabaseClient: any, parentId: string) {
-  logStep("Resetting premium settings for parent", { parentId });
-
-  // Reset child_settings to defaults
-  const { data: settingsData, error: settingsError } = await supabaseClient
-    .from('child_settings')
-    .update(DEFAULT_CHILD_SETTINGS)
-    .eq('parent_id', parentId);
-
-  if (settingsError) {
-    logStep("Error resetting child_settings", { error: settingsError.message });
-  } else {
-    logStep("child_settings reset to defaults");
-  }
-
-  // Delete all custom subject visibility entries (defaults = all visible)
-  const { error: visibilityError } = await supabaseClient
-    .from('child_subject_visibility')
-    .delete()
-    .eq('parent_id', parentId);
-
-  if (visibilityError) {
-    logStep("Error deleting child_subject_visibility", { error: visibilityError.message });
-  } else {
-    logStep("child_subject_visibility entries deleted");
-  }
-}
-
 const supabaseClient = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -102,10 +53,39 @@ interface Antwort {
   [feld: string]: unknown;
 }
 
+/**
+ * Premium ist zu Ende: Regeln der Kinder zurück auf den Standard, alle Fächer sichtbar. Hat ein anderes Elternteil
+ * Premium, bleiben die gemeinsamen Regeln (30.12.2026; vorher setzte ein abgelaufenes Konto sie trotzdem zurück).
+ */
+async function regelnZuruecksetzen(stripe: Stripe, parentId: string) {
+  const { data: kinder, error } = await supabaseClient
+    .from("parent_child_relationships").select("child_id").eq("parent_id", parentId);
+  if (error) throw new Error(`Kinder nicht lesbar: ${error.message}`);
+  const betroffen = new Set((kinder ?? []).map((k) => k.child_id as string));
+  if (!betroffen.size) return;
+
+  const { data: andere, error: andereFehler } = await supabaseClient
+    .from("parent_child_relationships").select("child_id, parent_id")
+    .in("child_id", [...betroffen]).neq("parent_id", parentId);
+  if (andereFehler) throw new Error(`Eltern nicht lesbar: ${andereFehler.message}`);
+  for (const elternteil of new Set((andere ?? []).map((a) => a.parent_id as string))) {
+    const { data } = await supabaseClient.auth.admin.getUserById(elternteil);
+    if (!(await standVon(stripe, elternteil, data?.user?.email, false)).subscribed) continue;
+    for (const a of andere ?? []) if (a.parent_id === elternteil) betroffen.delete(a.child_id as string);
+  }
+  if (!betroffen.size) return;
+
+  const { error: regeln } = await supabaseClient
+    .from("child_settings").update(REGELN_OHNE_PREMIUM).in("child_id", [...betroffen]);
+  const { error: faecher } = await supabaseClient
+    .from("child_subject_visibility").delete().in("child_id", [...betroffen]);
+  logStep("Rules reset to defaults", { children: betroffen.size, regeln: regeln?.message, faecher: faecher?.message });
+}
+
 const spaeter = (a: string | null, b: string | null) => (!a || (b && Date.parse(b) > Date.parse(a)) ? b : a);
 
 /** Stand laut `subscriptions`. Ist er abgelaufen und fragt das Elternteil selbst, wird herabgestuft. */
-async function standLautTabelle(userId: string, selbst: boolean): Promise<Antwort> {
+async function standLautTabelle(stripe: Stripe, userId: string, selbst: boolean): Promise<Antwort> {
   const { data: zeile, error } = await supabaseClient
     .from("subscriptions")
     .select("plan, status, quelle, store, current_period_end, trial_end, cancel_at")
@@ -129,7 +109,7 @@ async function standLautTabelle(userId: string, selbst: boolean): Promise<Antwor
 
   if (selbst && zeile?.plan === "premium" && zeile.status !== "canceled") {
     logStep("Premium expired, downgrading");
-    await resetPremiumSettings(supabaseClient, userId);
+    await regelnZuruecksetzen(stripe, userId);
     await supabaseClient
       .from("subscriptions")
       .update({ plan: "free", status: "canceled", updated_at: new Date().toISOString() })
@@ -189,11 +169,11 @@ async function standVon(stripe: Stripe, userId: string, email: string | undefine
     ({ kunde, abo } = await kundeMitAbo(stripe, { kunde: gemerkt?.stripe_customer_id, email }));
   } catch (e) {
     // Stripe nicht erreichbar: Testphase und Store-Käufe gelten trotzdem, herabgestuft wird jetzt niemand.
-    const lautTabelle = await standLautTabelle(userId, false);
+    const lautTabelle = await standLautTabelle(stripe, userId, false);
     if (lautTabelle.subscribed) return lautTabelle;
     throw e;
   }
-  if (!abo) return standLautTabelle(userId, selbst);
+  if (!abo) return standLautTabelle(stripe, userId, selbst);
 
   // Laufzeit steht seit basil am Posten, nicht am Abo — siehe _shared/stripe-abo.ts.
   const zeiten = aboZeiten(abo as unknown as StripeAboAusschnitt);

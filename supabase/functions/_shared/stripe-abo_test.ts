@@ -164,6 +164,16 @@ Deno.test('kundeMitAbo: gelöschter Kunde zählt nicht, eine Störung wird gemel
   assertEquals(fehler, 'Stripe nicht erreichbar');
 });
 
+Deno.test('kundeMitAbo: ein gekündigtes Abo verdeckt kein laufendes', async () => {
+  const abos = [{ status: 'active', cancel_at_period_end: true, id: 'alt' }, { status: 'past_due', id: 'neu' }];
+  const s = {
+    customers: { list: () => Promise.resolve({ data: [{ id: 'cus_1' }] }) },
+    subscriptions: { list: () => Promise.resolve({ data: abos as Array<{ status: string; id: string }> }) },
+  };
+  const { abo } = await kundeMitAbo(s, { email: 'a@b.de' }, ['active', 'past_due'], verlaengertSich);
+  assertEquals(abo?.id, 'neu');
+});
+
 Deno.test('verlaengertSich: gekündigte Abos nicht', () => {
   assertEquals(verlaengertSich({}), true);
   assertEquals(verlaengertSich({ cancel_at_period_end: true }), false);

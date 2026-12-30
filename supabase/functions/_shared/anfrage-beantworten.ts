@@ -1,7 +1,8 @@
 // Eine Bildschirmzeit-Anfrage genehmigen oder ablehnen.
 // Gemeinsam genutzt von `screen-time-request` (App) und `mitteilung-antwort`
 // (Knöpfe an der Mitteilung, z. B. auf der Apple Watch, 29.10.2026).
-// Der Aufrufer prüft vorher, wer antwortet; hier zählt nur parentId.
+// Der Aufrufer prüft vorher, wer antwortet. Antworten darf jedes Elternteil, das jetzt mit dem Kind verknüpft ist –
+// bis 30.12.2026 zählte nur, an wen die Anfrage ging: Auch ein inzwischen getrenntes Elternteil konnte genehmigen.
 
 // deno-lint-ignore no-explicit-any
 type Sb = any;
@@ -24,34 +25,43 @@ export async function anfrageBeantworten(
   status: "approved" | "denied",
   antwort = "",
 ): Promise<AntwortErgebnis> {
+  const weg = { ok: false as const, status: 404, error: "Anfrage nicht gefunden oder bereits bearbeitet" };
   const { data: request } = await supabase
     .from("screen_time_requests")
     .select("*")
     .eq("id", requestId)
-    .eq("parent_id", parentId)
     .eq("status", "pending")
-    .single();
+    .maybeSingle();
+  if (!request) return weg;
 
-  if (!request) {
-    return { ok: false, status: 404, error: "Anfrage nicht gefunden oder bereits bearbeitet" };
-  }
+  const { data: verknuepft } = await supabase
+    .from("parent_child_relationships")
+    .select("id")
+    .eq("parent_id", parentId)
+    .eq("child_id", request.child_id)
+    .maybeSingle();
+  if (!verknuepft) return weg;
 
   const { data: updatedRequest, error } = await supabase
     .from("screen_time_requests")
     .update({
       status,
+      // Wer geantwortet hat; das Kind sieht eine Anfrage, auch bei zwei Elternteilen
+      parent_id: parentId,
       parent_response: antwort,
       responded_at: new Date().toISOString(),
     })
     .eq("id", requestId)
     .eq("status", "pending")
     .select()
-    .single();
+    .maybeSingle();
 
-  if (error || !updatedRequest) {
+  if (error) {
     console.error("Database update error:", error);
     return { ok: false, status: 400, error: "Anfrage konnte nicht aktualisiert werden" };
   }
+  // Das andere Elternteil war einen Moment schneller
+  if (!updatedRequest) return weg;
 
   // Abgelehnt: vorgemerkte Minuten wieder freigeben
   if (status === "denied") {

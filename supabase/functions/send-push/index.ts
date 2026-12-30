@@ -2,7 +2,7 @@
 // or scheduled cron jobs. Uses ONESIGNAL_APP_ID + ONESIGNAL_REST_API_KEY.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { alleZeilen, inGruppen, jeStueck } from "../_shared/abfragen.ts";
-import { anfrageMail, mitteilungAngekommen } from "../_shared/anfrage-mail.ts";
+import { anfrageMail, elternteilNeuMail, mitteilungAngekommen } from "../_shared/anfrage-mail.ts";
 import { nameFuerMail } from "../_shared/mail-text.ts";
 import { neuerSchluessel, sha256hex } from "../_shared/mitteilung-schluessel.ts";
 
@@ -166,25 +166,34 @@ async function knopfDaten(
   return { schluessel, antwort_url: `${SUPABASE_URL}/functions/v1/mitteilung-antwort` };
 }
 
+/** Alle mit dem Kind verknüpften Eltern. */
+async function elternVon(childId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("parent_child_relationships").select("parent_id").eq("child_id", childId);
+  if (error) throw error;
+  return [...new Set((data ?? []).map((e) => e.parent_id as string))];
+}
+
 /** Bildschirmzeit-Anfrage per E-Mail, wenn kein Gerät des Elternteils erreichbar ist. */
-async function anfragePerMail(body: Record<string, unknown>) {
-  const parentId = body.parent_id as string;
+async function anfragePerMail(body: Record<string, unknown>, parentId: string) {
   const { data: heute } = await supabase
     .from("screen_time_requests")
     .select("id, request_message")
     .eq("child_id", body.child_id as string)
     .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
   if ((heute ?? []).length > 5) return { mail: false, reason: "hoechstens_5_am_tag" };
-  const { data: eltern } = await supabase.auth.admin.getUserById(parentId);
-  const adresse = eltern?.user?.email;
-  if (!adresse) return { mail: false, reason: "keine_adresse" };
-
-  const { betreff, html } = anfrageMail({
+  return mailSenden(parentId, anfrageMail({
     kindName: nameFuerMail(await getChildName(body.child_id as string)),
     minuten: Number(body.requested_minutes) || 0,
     mitNachricht: Boolean((heute ?? []).find((a) => a.id === body.request_id)?.request_message),
     anfrageId: String(body.request_id),
-  });
+  }));
+}
+
+async function mailSenden(userId: string, { betreff, html }: { betreff: string; html: string }) {
+  const { data: konto } = await supabase.auth.admin.getUserById(userId);
+  const adresse = konto?.user?.email;
+  if (!adresse) return { mail: false, reason: "keine_adresse" };
   const res = await fetch("https://api.onesignal.com/notifications", {
     method: "POST",
     headers: { Authorization: `Key ${ONESIGNAL_REST_API_KEY}`, "Content-Type": "application/json" },
@@ -201,7 +210,7 @@ async function anfragePerMail(body: Record<string, unknown>) {
   });
   // Antwort nur verwerfen: Sie kann die Adresse enthalten und gehört nicht ins Protokoll
   await res.body?.cancel();
-  console.log(`📧 Anfrage per Mail an Elternteil ${parentId}: ${res.status}`);
+  console.log(`📧 Mail an Elternteil ${userId}: ${res.status}`);
   return { mail: res.ok };
 }
 
@@ -218,17 +227,46 @@ async function handleEvent(event: string, body: Record<string, unknown>) {
         { title: "✋ Bitte um Freigabe", message: `${childName} möchte ${minutes} Minuten Bildschirmzeit nutzen.` },
       ];
       const v = pickVariant(variants, `${body.request_id}`);
-      const knopf = await knopfDaten(
-        body.parent_id as string, body.child_id as string, "anfrage", body.request_id as string, 24,
-      );
-      const mitteilung = await sendOneSignalPush({
-        userIds: [body.parent_id as string],
-        title: v.title,
-        message: v.message,
-        data: { type: "screen_time_request_new", request_id: body.request_id, ...(knopf ?? {}) },
-        iosCategory: knopf ? "LZ_ANFRAGE" : undefined,
-      }).catch((e) => ({ error: String(e) }));
-      return mitteilungAngekommen(mitteilung) ? mitteilung : { mitteilung, ...(await anfragePerMail(body)) };
+      // Eine Anfrage je Kind (30.12.2026): Alle verknüpften Eltern erfahren davon, wer zuerst antwortet, entscheidet.
+      const ergebnisse = [];
+      for (const elternteil of await elternVon(body.child_id as string)) {
+        const knopf = await knopfDaten(elternteil, body.child_id as string, "anfrage", body.request_id as string, 24);
+        const mitteilung = await sendOneSignalPush({
+          userIds: [elternteil],
+          title: v.title,
+          message: v.message,
+          data: { type: "screen_time_request_new", request_id: body.request_id, ...(knopf ?? {}) },
+          iosCategory: knopf ? "LZ_ANFRAGE" : undefined,
+        }).catch((e) => ({ error: String(e) }));
+        ergebnisse.push(mitteilungAngekommen(mitteilung)
+          ? mitteilung
+          : { mitteilung, ...(await anfragePerMail(body, elternteil).catch((e) => ({ mail: false, reason: String(e) }))) });
+      }
+      return ergebnisse;
+    }
+    case "elternteil_neu": {
+      // Ein weiteres Elternteil hat das Kind verknüpft (Trigger parent_child_relationships_elternteil_neu, 30.12.2026).
+      // Die bisherigen Eltern erfahren es: Mit einer zweiten E-Mail-Adresse könnte ein Kind sich selbst genehmigen.
+      const childId = body.child_id as string;
+      const neu = body.parent_id as string;
+      const childName = await getChildName(childId);
+      const { data: profil } = await supabase.from("profiles").select("name").eq("id", neu).maybeSingle();
+      const neuName = nameFuerMail(profil?.name, "");
+      const ergebnisse = [];
+      for (const elternteil of (await elternVon(childId)).filter((id) => id !== neu)) {
+        const mitteilung = await sendOneSignalPush({
+          userIds: [elternteil],
+          title: `👥 Neues Elternteil bei ${childName}`,
+          message: `${neuName ? `„${neuName}“` : "Ein weiteres Konto"} kann jetzt Handyzeit genehmigen und Regeln ändern. Kennst du das Konto nicht? Kinder → ${childName} → Konto, oder schreib an info@lernzeit.app.`,
+          data: { type: "elternteil_neu", child_id: childId },
+        }).catch((e) => ({ error: String(e) }));
+        ergebnisse.push(mitteilungAngekommen(mitteilung) ? mitteilung : {
+          mitteilung,
+          ...(await mailSenden(elternteil, elternteilNeuMail({ kindName: nameFuerMail(childName), neuName }))
+            .catch((e) => ({ mail: false, reason: String(e) }))),
+        });
+      }
+      return ergebnisse;
     }
     case "geraet_freigabe_neu": {
       // Kinder-Handy möchte an der Handysperre etwas ändern (ParentGate.tsx).

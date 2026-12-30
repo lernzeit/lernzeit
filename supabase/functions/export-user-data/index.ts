@@ -1,4 +1,9 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+/**
+ * Datenexport nach Art. 20 DSGVO (Website: /support, angemeldet).
+ *
+ * Die Tabellen sucht `nutzerdaten_export()` in der Datenbank selbst zusammen: jede, die auf ein Konto verweist. Bis
+ * 30.12.2026 stand hier eine Liste von Hand, in der über 20 Tabellen fehlten.
+ */
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 const corsHeaders = {
@@ -7,160 +12,58 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const log = (s: string, d?: unknown) =>
-  console.log(`[EXPORT-USER-DATA] ${s}${d ? " - " + JSON.stringify(d) : ""}`);
+const json = (inhalt: unknown, status = 200, mehr: Record<string, string> = {}) =>
+  new Response(JSON.stringify(inhalt, null, 2), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8", ...mehr },
+  });
 
-/**
- * Tables that store data the requesting user owns directly via `user_id` (or `id` on profiles).
- * Each entry: tableName + filter column.
- */
-const USER_OWNED_TABLES: Array<{ table: string; column: string }> = [
-  { table: "profiles", column: "id" },
-  { table: "subscriptions", column: "user_id" },
-  { table: "user_roles", column: "user_id" },
-  { table: "user_achievements", column: "user_id" },
-  { table: "user_earned_minutes", column: "user_id" },
-  { table: "user_streak_states", column: "user_id" },
-  { table: "user_difficulty_profiles", column: "user_id" },
-  { table: "game_sessions", column: "user_id" },
-  { table: "learning_sessions", column: "user_id" },
-  { table: "child_settings", column: "child_id" },
-  { table: "child_subject_visibility", column: "child_id" },
-  { table: "daily_request_summary", column: "user_id" },
-  { table: "push_tokens", column: "user_id" },
-  { table: "question_feedback", column: "user_id" },
-  { table: "parent_feedback", column: "user_id" },
-  { table: "referral_codes", column: "user_id" },
-  { table: "premium_grants", column: "user_id" },
-];
+/** Diese stehen wie bisher neben `account`, weil sie auch andere Personen betreffen. */
+const EIGENE_ABSCHNITTE = ["parent_child_relationships", "referrals", "screen_time_requests", "learning_plans"];
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    });
+    const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
+    const { data: angemeldet, error: anmeldeFehler } = token
+      ? await admin.auth.getUser(token)
+      : { data: { user: null }, error: null };
+    if (anmeldeFehler || !angemeldet.user) return json({ error: "Unauthorized" }, 401);
+    const { id: userId, email, created_at, last_sign_in_at, app_metadata } = angemeldet.user;
+
+    const { data, error } = await admin.rpc("nutzerdaten_export", { p_nutzer: userId });
+    if (error) throw error;
+    const account = { ...(data as Record<string, unknown[]>) };
+    const abschnitte: Record<string, unknown[]> = {};
+    for (const name of EIGENE_ABSCHNITTE) {
+      abschnitte[name] = account[name] ?? [];
+      delete account[name];
     }
 
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false } },
-    );
-
-    const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userError } = await admin.auth.getUser(token);
-    if (userError || !userData.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const userId = userData.user.id;
-    const userEmail = userData.user.email ?? null;
-    log("Export started", { userId });
-
-    // 1. Direct user data
-    const direct: Record<string, unknown> = {};
-    for (const { table, column } of USER_OWNED_TABLES) {
-      const { data, error } = await admin.from(table).select("*").eq(column, userId);
-      if (error) {
-        log(`Skip ${table}`, error.message);
-        direct[table] = { error: error.message };
-      } else {
-        direct[table] = data ?? [];
-      }
-    }
-
-    // 2. Parent-child relationships (where user is parent or child)
-    const { data: relAsParent } = await admin
-      .from("parent_child_relationships")
-      .select("*")
-      .eq("parent_id", userId);
-    const { data: relAsChild } = await admin
-      .from("parent_child_relationships")
-      .select("*")
-      .eq("child_id", userId);
-
-    const relationships = [...(relAsParent ?? []), ...(relAsChild ?? [])];
-
-    // 3. Referrals (as referrer or referee)
-    const { data: refAsReferrer } = await admin
-      .from("referrals")
-      .select("*")
-      .eq("referrer_id", userId);
-    const { data: refAsReferee } = await admin
-      .from("referrals")
-      .select("*")
-      .eq("referee_id", userId);
-
-    // 4. Screen time requests (parent + child)
-    const { data: strAsParent } = await admin
-      .from("screen_time_requests")
-      .select("*")
-      .eq("parent_id", userId);
-    const { data: strAsChild } = await admin
-      .from("screen_time_requests")
-      .select("*")
-      .eq("child_id", userId);
-
-    // 5. Learning plans (parent or child)
-    const { data: plansAsParent } = await admin
-      .from("learning_plans")
-      .select("*")
-      .eq("parent_id", userId);
-    const { data: plansAsChild } = await admin
-      .from("learning_plans")
-      .select("*")
-      .eq("child_id", userId);
-
-    const payload = {
+    console.log(`[EXPORT-USER-DATA] ${userId}: ${Object.keys(account).length + EIGENE_ABSCHNITTE.length} Tabellen`);
+    return json({
       meta: {
         export_format: "json",
-        export_version: "1.0",
+        export_version: "1.1",
         generated_at: new Date().toISOString(),
         legal_basis: "DSGVO Art. 20 (Recht auf Datenübertragbarkeit)",
         user_id: userId,
-        user_email: userEmail,
+        user_email: email ?? null,
         notice:
-          "Diese Datei enthält alle personenbezogenen Daten, die LernZeit zu diesem Konto gespeichert hat.",
+          "Diese Datei enthält alle personenbezogenen Daten, die LernZeit in seiner Datenbank zu diesem Konto gespeichert hat.",
+        not_included:
+          "Aus Sicherheitsgründen fehlen nur technische Schlüssel: Passwort (liegt nur verschlüsselt vor), Schlüssel für den Elterncode, für „Eltern fragen“ und für die Knöpfe an Mitteilungen.",
       },
-      account: direct,
-      parent_child_relationships: relationships,
-      referrals: [...(refAsReferrer ?? []), ...(refAsReferee ?? [])],
-      screen_time_requests: [...(strAsParent ?? []), ...(strAsChild ?? [])],
-      learning_plans: [...(plansAsParent ?? []), ...(plansAsChild ?? [])],
-    };
-
-    log("Export ready", {
-      userId,
-      tables: Object.keys(direct).length,
-      relationships: relationships.length,
-    });
-
-    return new Response(JSON.stringify(payload, null, 2), {
-      status: 200,
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="lernzeit-datenexport-${userId}.json"`,
-      },
-    });
-  } catch (err) {
-    log("Error", err instanceof Error ? err.message : String(err));
-    return new Response(
-      JSON.stringify({ error: "Daten-Export konnte nicht erstellt werden." }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
+      login: { email: email ?? null, created_at, last_sign_in_at, providers: app_metadata?.providers ?? [] },
+      account,
+      ...abschnitte,
+    }, 200, { "Content-Disposition": `attachment; filename="lernzeit-datenexport-${userId}.json"` });
+  } catch (e) {
+    console.error("[EXPORT-USER-DATA] Fehler:", (e as Error)?.message ?? e);
+    return json({ error: "Daten-Export konnte nicht erstellt werden." }, 500);
   }
 });

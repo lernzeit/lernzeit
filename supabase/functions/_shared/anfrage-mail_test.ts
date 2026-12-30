@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.208.0/assert/mod.ts';
-import { anfrageMail, mitteilungAngekommen } from './anfrage-mail.ts';
+import { anfrageMail, elternteilNeuMail, mitteilungAngekommen } from './anfrage-mail.ts';
 
 Deno.test('Anfrage-Mail: Name sicher eingesetzt, Link zur Anfrage, Nachricht nur als Hinweis', () => {
   const mail = anfrageMail({ kindName: 'Mia & <b>Max</b>', minuten: 30, mitNachricht: true, anfrageId: 'abc-1' });
@@ -8,6 +8,13 @@ Deno.test('Anfrage-Mail: Name sicher eingesetzt, Link zur Anfrage, Nachricht nur
   assertStringIncludes(mail.html, 'href="https://lernzeit.app?action=approve_request&amp;request_id=abc-1"');
   assertStringIncludes(mail.html, 'Dazu gibt es eine Nachricht.');
   assert(!anfrageMail({ kindName: 'Mia', minuten: 5, mitNachricht: false, anfrageId: 'x' }).html.includes('Nachricht'));
+});
+
+Deno.test('Neues Elternteil: Namen sicher eingesetzt, ohne Namen lesbar', () => {
+  const mail = elternteilNeuMail({ kindName: 'Mia', neuName: '<i>Opa</i>' });
+  assertEquals(mail.betreff, '👥 Neues Elternteil bei Mia');
+  assertStringIncludes(mail.html, 'Das Konto <strong>&lt;i&gt;Opa&lt;/i&gt;</strong> ist jetzt mit <strong>Mia</strong> verbunden');
+  assertStringIncludes(elternteilNeuMail({ kindName: 'Mia', neuName: '' }).html, 'Ein weiteres Konto ist jetzt mit');
 });
 
 Deno.test('OneSignal: leere Versand-Nummer heißt, niemand hat die Mitteilung bekommen', () => {
