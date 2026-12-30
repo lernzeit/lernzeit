@@ -33,6 +33,15 @@ bemaengelt('Kaufaufforderung an Jugendliche', mit(satz, { zielgruppe: 'jugendlic
 bemaengelt('fremde Konten markieren', mit(satz, { text: 'Danke an @anna.k für die Idee zu diesem Beitrag. Erstellt mit KI.' }), 'markieren');
 bemaengelt('zu viele Hashtags', mit(satz, { text: 'Wie ist das bei euch? Erstellt mit KI. #a1 #b2 #c3 #d4 #e5 #f6' }), 'Hashtags');
 bemaengelt('Nutzerzahlen', mit(satz, { text: 'Schon über 1.000 Familien nutzen LernZeit jeden Tag. Erstellt mit KI.' }), '6.6');
+// Kundenstimmen: nur echte Aussagen mit Erlaubnis, nie erfundene (UWG, Anhang Nr. 23c).
+const lob = mit(satz, { inhalt: { oben: 'Echte Stimme', satz: '„Meine Tochter fragt jetzt selbst nach Aufgaben.“', quelle: 'Eine Mutter, per Nachricht, mit Erlaubnis' } });
+bemaengelt('Kundenstimme ohne Erlaubnis', lob, 'Kundenstimme');
+bemaengelt('erfundenes Lob', mit(satz, { inhalt: { satz: '„Seit wir LernZeit nutzen, ist abends Ruhe.“' } }), 'Kundenstimme');
+bemaengelt('Sterne', mit(satz, { inhalt: { satz: '★★★★★ Endlich Ruhe beim Handy.' } }), 'Kundenstimme');
+bemaengelt('Erlaubnis ohne Karte', { ...lob, stimme: { erlaubnis: '2027-01-12' } }, 'Kundenstimme');
+pruefe('echte Stimme mit Erlaubnis', grund({ ...lob, stimme: { karte: 'f864add6-b66d-44d0-a37e-f37ba09f8ebc', erlaubnis: '2027-01-12' } }).length === 0,
+  JSON.stringify(grund({ ...lob, stimme: { karte: 'f864add6-b66d-44d0-a37e-f37ba09f8ebc', erlaubnis: '2027-01-12' } })));
+pruefe('Klecksi erzählt', grund(mit(satz, { inhalt: { oben: 'Klecksi erzählt', satz: 'Zwei Tage ohne Aufgaben. Ich trockne hier gerade ein.' } })).length === 0);
 bemaengelt('Herabsetzung', mit(satz, { inhalt: { satz: 'Mein Kind ist einfach faul.' } }), 'Herabsetzung');
 bemaengelt('unbekannte Vorlage', mit(satz, { vorlage: 'quatsch' }), 'vorlage');
 bemaengelt('Tipps nur als Karussell', mit(satz, { vorlage: 'tipps', format: 'reel' }), 'format');
