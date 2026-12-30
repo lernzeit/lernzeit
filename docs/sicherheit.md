@@ -65,6 +65,10 @@ Jeder mit einem Konto kann die Tabellen direkt ansprechen, auch ohne die App. Wa
 - Endet Premium, setzt der Server die Werte aus `REGELN_OHNE_PREMIUM`; dieselbe Liste steht im Trigger (ein Test vergleicht sie). Hat das
   andere Elternteil Premium, bleiben die Regeln.
 
+- Empfehlungen (`_shared/empfehlung.ts`): ein Monat, wenn die geworbene Familie aktiv ist (7 Tage dabei, Kinder an 3 Tagen gelernt), einer,
+  wenn sie zahlt (Website oder Store), je einer bei drei und fünf Familien, höchstens sechs. Erst belegen, dann gutschreiben. Bis 30.12.2026
+  zählten nur Runden des Elternkontos, deshalb wurde nie eine Empfehlung aktiv.
+
 ## Fremde Eingaben
 
 - Support-Mails kommen von Unbekannten. `mailparser` und `nodemailer` in `support-postfach` und `_shared/postfach-senden.ts` aktuell halten: Mit

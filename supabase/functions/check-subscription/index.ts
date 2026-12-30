@@ -5,6 +5,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { geworbeneFamilieZahlt } from "../_shared/empfehlung.ts";
 import { premiumLautTabelle, REGELN_OHNE_PREMIUM } from "../_shared/premium-stand.ts";
 import { plusMonate } from "../_shared/revenuecat.ts";
 import { aboZeiten, kundeMitAbo, type StripeAboAusschnitt } from "../_shared/stripe-abo.ts";
@@ -119,45 +120,6 @@ async function standLautTabelle(stripe: Stripe, userId: string, selbst: boolean)
   return { subscribed: false, trial_end: zeile?.trial_end ?? null };
 }
 
-/** Wer geworben wurde und jetzt zahlt, bringt der werbenden Familie einen Monat – einmal je Empfehlung. */
-async function empfehlungGutschreiben(userId: string) {
-  try {
-    const { data: refRow } = await supabaseClient
-      .from("referrals")
-      .select("id, referrer_id, status")
-      .eq("referee_id", userId)
-      .in("status", ["invited", "active"])
-      .maybeSingle();
-    if (!refRow?.referrer_id) return;
-
-    // Zuerst belegen, dann gutschreiben: App und Website fragen gleichzeitig ab, sonst gäbe es den Monat doppelt.
-    const { data: belegt } = await supabaseClient
-      .from("referrals")
-      .update({ status: "paying", paid_at: new Date().toISOString() })
-      .eq("id", refRow.id)
-      .in("status", ["invited", "active"])
-      .select("id");
-    if (!belegt?.length) return;
-
-    const { data: capped } = await supabaseClient.rpc("cap_referral_grant", {
-      p_user_id: refRow.referrer_id, p_requested: 1,
-    });
-    const months = Number(capped) || 0;
-    if (months > 0) {
-      const { error } = await supabaseClient.rpc("apply_premium_grant", {
-        p_user_id: refRow.referrer_id,
-        p_months: months,
-        p_reason: "referral_paying",
-        p_source_ref: refRow.id,
-      });
-      if (error) logStep("Referral grant failed", { referral: refRow.id, error: error.message });
-    }
-    logStep("Referral converted to paying", { referrer: refRow.referrer_id, months });
-  } catch (e) {
-    logStep("Referral conversion failed", { error: String(e) });
-  }
-}
-
 /** Stand eines Kontos: laufendes Web-Abo bei Stripe, sonst die eigene Tabelle. */
 async function standVon(stripe: Stripe, userId: string, email: string | undefined, selbst: boolean): Promise<Antwort> {
   const { data: gemerkt } = await supabaseClient
@@ -211,7 +173,7 @@ async function standVon(stripe: Stripe, userId: string, email: string | undefine
     }, { onConflict: "user_id" });
   if (schreibFehler) logStep("Error saving subscription", { error: schreibFehler.message });
 
-  if (isPremium) await empfehlungGutschreiben(userId);
+  if (isPremium) await geworbeneFamilieZahlt(supabaseClient, userId);
 
   return {
     subscribed: isPremium,

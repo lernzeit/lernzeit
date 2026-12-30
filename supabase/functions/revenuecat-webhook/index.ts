@@ -15,6 +15,7 @@
  * ist; mit 5xx nur bei echten Fehlern — dann wiederholt RevenueCat.
  */
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { geworbeneFamilieZahlt } from "../_shared/empfehlung.ts";
 import { aenderungAus, nutzerId, type RcEreignis } from "../_shared/revenuecat.ts";
 
 /** Muss mit PREMIUM_ENTITLEMENT_ID in src/services/revenueCat.ts übereinstimmen. */
@@ -137,6 +138,10 @@ Deno.serve(async (req) => {
   const ergebnis = `gesetzt: ${aenderung.felder.status ?? "Ende"} bis ${aenderung.felder.trial_end}`
     + (monate ? ` (inkl. ${monate} geschenkte Monate)` : "");
   await vermerke(ergebnis);
+  // Bezahlt (keine Testphase, kein Testkauf): Wer geworben wurde, bringt der werbenden Familie einen Monat
+  if (aenderung.felder.status === "active" && (aenderung.felder.bezahlt_seit ?? stand?.bezahlt_seit)) {
+    await geworbeneFamilieZahlt(db, userId);
+  }
   console.log(`[REVENUECAT-WEBHOOK] ${e.type} ${userId}: ${ergebnis}`);
   return antwort(200, { ergebnis });
 });

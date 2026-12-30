@@ -1153,7 +1153,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-tinte">Premium verschenken</span>
                   <span className="block text-xs text-muted-foreground">
-                    {isPaidPremium ? 'Freunde einladen, pro aktivem Kind 1 Monat Premium geschenkt' : 'Für Premium-Mitglieder'}
+                    {isPaidPremium ? 'Freunde einladen, je aktiver Familie 1 Monat Premium geschenkt' : 'Für Premium-Mitglieder'}
                   </span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -1329,7 +1329,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
           <div className="space-y-4 text-sm">
             <p className="text-muted-foreground leading-relaxed">
               Mit dem LernZeit-Empfehlungsprogramm verschenkst du <strong>2 Monate Premium</strong> an
-              Freunde und sicherst dir pro aktivem Kind <strong>1 Monat Premium gratis</strong> – bis zu
+              Freunde und sicherst dir je aktiver Familie <strong>1 Monat Premium gratis</strong> – bis zu
               insgesamt <strong>6 Bonus-Monate</strong>.
             </p>
             <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
