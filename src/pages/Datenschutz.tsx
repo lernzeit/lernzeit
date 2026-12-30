@@ -17,7 +17,7 @@ import { RechtsKasten, RechtsSeite } from '@/components/landing/RechtsSeite';
  * Skripte vor). Offene Punkte: docs/rechtstexte-pruefung.md.
  */
 const Datenschutz = () => (
-  <RechtsSeite titel="Datenschutzerklärung" stand="26. Dezember 2026">
+  <RechtsSeite titel="Datenschutzerklärung" stand="29. Dezember 2026">
     <Seo
       title={META_DATENSCHUTZ.title}
       description={META_DATENSCHUTZ.description}
@@ -90,6 +90,14 @@ const Datenschutz = () => (
           (berechtigtes Interesse an einer funktionierenden Nutzung). Service-E-Mails lassen sich jederzeit abbestellen.
         </li>
         <li>
+          <strong>Nachfrage per E-Mail:</strong> Eltern, die sich ab dem 29. Dezember 2026 registrieren und dabei darauf
+          hingewiesen wurden, fragen wir höchstens einmal per E-Mail, wie LernZeit bei ihnen ankommt, wenn die Nutzung
+          stockt (z. B. kein Kind verbunden). Grundlage sind Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse, LernZeit
+          zu verbessern) und § 7 Abs. 3 UWG. Dem können Sie jederzeit widersprechen, per Link in der E-Mail oder an{' '}
+          <a href="mailto:info@lernzeit.app">info@lernzeit.app</a>, ohne dass dafür andere als die Übermittlungskosten
+          nach den Basistarifen entstehen.
+        </li>
+        <li>
           <strong>Push-Benachrichtigungen:</strong> nur, wenn Sie oder Ihr Kind sie auf dem Gerät erlaubt haben,
           Art. 6 Abs. 1 lit. a DSGVO.
         </li>
@@ -132,7 +140,7 @@ const Datenschutz = () => (
           protokolliert. Eltern können die Daten ihrer Kinder jederzeit einsehen und löschen lassen.
         </li>
         <li>
-          Service-E-Mails gehen nur an Eltern. Kinder, die sich mit E-Mail-Adresse anmelden, erhalten nur die
+          Service-E-Mails und Nachfragen gehen nur an Eltern. Kinder, die sich mit E-Mail-Adresse anmelden, erhalten nur die
           technisch nötigen Anmelde-E-Mails (z. B. Bestätigung der Adresse).
         </li>
       </ul>
@@ -247,7 +255,7 @@ const Datenschutz = () => (
           nicht erreichbar sind. Übermittelt werden dieselben Angaben, jedoch keine Fotos. Die Inhalte sind durchgehend
           verschlüsselt und werden in der EU verarbeitet.
         </li>
-        <li><strong>OneSignal, Inc.</strong> (USA): Push-Benachrichtigungen und Service-E-Mails an Eltern</li>
+        <li><strong>OneSignal, Inc.</strong> (USA): Push-Benachrichtigungen, Service-E-Mails und Nachfragen an Eltern</li>
         <li>
           <strong>Google Ireland Limited</strong> und <strong>Meta Platforms Ireland Limited</strong>: Messung unserer
           Werbung, nur mit Ihrer Einwilligung und nur auf der Website (Abschnitt 5.4)
