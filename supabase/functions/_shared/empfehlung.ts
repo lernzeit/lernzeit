@@ -5,25 +5,19 @@
  * Eine geworbene Familie bringt der werbenden einen Monat Premium, sobald sie aktiv ist, und einen, sobald sie zahlt.
  * Dazu kommt je einer bei drei und fünf Familien. Zusammen höchstens sechs (`cap_referral_grant`).
  */
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+
 export interface Empfehlung {
   id: string;
   referrer_id: string;
   status: string;
 }
 
-// deno-lint-ignore no-explicit-any
-type Antwort = PromiseLike<{ data?: any; error: { message: string } | null; count?: number | null }>;
-interface Db {
-  // deno-lint-ignore no-explicit-any
-  from(tabelle: string): any;
-  rpc(name: string, werte: Record<string, unknown>): Antwort;
-}
-
 /** Wirft bei einem Fehler: supabase-js meldet ihn nur, und eine übergangene Gutschrift wäre für immer weg. */
-async function oder<T>(anfrage: Antwort): Promise<T> {
+async function oder<T>(anfrage: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await anfrage;
   if (error) throw new Error(error.message);
-  return data as T;
+  return data;
 }
 
 /** Aktiv: seit 7 Tagen dabei und an mindestens 3 verschiedenen Tagen gelernt. */
@@ -32,7 +26,7 @@ export function istAktiv(geworbenAm: string, runden: string[], jetzt = Date.now(
   return jetzt - Date.parse(geworbenAm) >= 7 * 86_400_000 && lerntage >= 3;
 }
 
-async function gutschreiben(db: Db, werber: string, grund: string, empfehlung: string): Promise<number> {
+async function gutschreiben(db: SupabaseClient, werber: string, grund: string, empfehlung: string): Promise<number> {
   const monate = Number(await oder(db.rpc('cap_referral_grant', { p_user_id: werber, p_requested: 1 }))) || 0;
   if (monate > 0) {
     await oder(db.rpc('apply_premium_grant', {
@@ -48,9 +42,9 @@ async function gutschreiben(db: Db, werber: string, grund: string, empfehlung: s
  * Zuerst belegen, dann gutschreiben: App, Website und der nächtliche Lauf fragen gleichzeitig, sonst gäbe es den Monat
  * doppelt. Scheitert die Gutschrift, geht die Empfehlung zurück, der nächste Lauf holt sie nach.
  */
-export async function empfehlungWeiter(db: Db, e: Empfehlung, stufe: 'active' | 'paying'): Promise<number | null> {
+export async function empfehlungWeiter(db: SupabaseClient, e: Empfehlung, stufe: 'active' | 'paying'): Promise<number | null> {
   const zeitpunkt = stufe === 'active' ? 'activated_at' : 'paid_at';
-  const belegt = await oder<unknown[] | null>(db.from('referrals')
+  const belegt = await oder(db.from('referrals')
     .update({ status: stufe, [zeitpunkt]: new Date().toISOString() })
     .eq('id', e.id).eq('status', e.status).select('id'));
   if (!belegt?.length) return null;
@@ -82,9 +76,9 @@ export async function empfehlungWeiter(db: Db, e: Empfehlung, stufe: 'active' | 
 }
 
 /** Ein Elternkonto zahlt: War es geworben, bekommt die werbende Familie ihren Monat. Hält den Aufrufer nie auf. */
-export async function geworbeneFamilieZahlt(db: Db, elternId: string): Promise<void> {
+export async function geworbeneFamilieZahlt(db: SupabaseClient, elternId: string): Promise<void> {
   try {
-    const e = await oder<Empfehlung | null>(db.from('referrals').select('id, referrer_id, status')
+    const e = await oder(db.from('referrals').select('id, referrer_id, status')
       .eq('referee_id', elternId).in('status', ['invited', 'active']).maybeSingle());
     if (!e) return;
     const monate = await empfehlungWeiter(db, e, 'paying');

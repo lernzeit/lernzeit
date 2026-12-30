@@ -55,7 +55,7 @@ function nachbau(status: string[], { grenze = 6, rpcFehler = "" } = {}) {
       return Promise.resolve({ data: null, error: null });
     },
   };
-  return { db, zeilen, stufen, gutschriften };
+  return { db: db as never, zeilen, stufen, gutschriften };
 }
 
 Deno.test("eine Empfehlung bringt ihren Monat genau einmal, auch bei gleichzeitigen Aufrufen", async () => {
