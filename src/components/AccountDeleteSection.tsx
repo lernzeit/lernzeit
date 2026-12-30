@@ -41,11 +41,17 @@ export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUser
   const kinderLaden = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
-    const { data: links } = await supabase.from('parent_child_relationships').select('child_id').eq('parent_id', session.user.id);
-    const ids = (links ?? []).map((l) => l.child_id);
+    const { data: links, error } = await supabase.from('parent_child_relationships').select('child_id').eq('parent_id', session.user.id);
+    if (error) {
+      // Ohne diese Auskunft würden die Konten der Kinder stillschweigend stehen bleiben
+      setDialogOpen(false);
+      toast({ title: 'Fehler', description: 'Das hat nicht geklappt. Prüfe die Internetverbindung und versuch es noch einmal.', variant: 'destructive' });
+      return;
+    }
+    const ids = links.map((l) => l.child_id);
     if (!ids.length) return;
-    const { data: profile } = await supabase.from('profiles').select('name').in('id', ids);
-    setKinder((profile ?? []).map((p) => p.name || 'Kind'));
+    const { data: profile } = await supabase.from('profiles').select('id, name').in('id', ids);
+    setKinder(ids.map((id) => profile?.find((p) => p.id === id)?.name || 'Kind'));
   };
 
   const handleFirstConfirm = () => {

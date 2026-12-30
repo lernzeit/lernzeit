@@ -144,6 +144,7 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
   const [priorities, setPriorities] = useState<SubjectPriority>({});
   const [grade, setGrade] = useState<number>(currentGrade || 1);
   const [loading, setLoading] = useState(true);
+  const [ladeFehler, setLadeFehler] = useState(false);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
   const { isPremium, isTrialing } = usePremiumZugang();
@@ -172,6 +173,7 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
 
   const loadSettings = async () => {
     setLoading(true);
+    setLadeFehler(false);
     try {
       const { data: settingsData, error: settingsError } = await supabase
         .from('child_settings')
@@ -205,21 +207,21 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
         });
       }
 
-      const { data: visibilityData, error: visibilityError } = await supabase
+      const { data: faecher, error: faecherError } = await supabase
         .from('child_subject_visibility')
-        .select('subject, is_visible')
+        .select('subject, is_visible, is_priority')
         .eq('child_id', childId);
 
-      if (visibilityError) throw visibilityError;
+      if (faecherError) throw faecherError;
 
-      if (visibilityData && visibilityData.length > 0) {
+      if (faecher.length > 0) {
         setHasExplicitVisibility(true);
         const visibilityMap: SubjectVisibility = {};
         SUBJECTS.forEach(s => {
           visibilityMap[s.key] = isSubjectAvailableForGrade(s.key, grade);
         });
-        visibilityData.forEach(v => {
-          visibilityMap[v.subject] = v.is_visible;
+        faecher.forEach(f => {
+          visibilityMap[f.subject] = f.is_visible;
         });
         setVisibility(visibilityMap);
       } else {
@@ -231,30 +233,15 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
       SUBJECTS.forEach(s => {
         priorityMap[s.key] = false;
       });
-      
-      try {
-        const { data: priorityData } = await supabase
-          .from('child_subject_visibility')
-          .select('subject, is_priority')
-          .eq('child_id', childId) as any;
-
-        if (priorityData) {
-          priorityData.forEach((p: any) => {
-            priorityMap[p.subject] = p.is_priority ?? false;
-          });
-        }
-      } catch {
-        // Column may not exist yet
-      }
-
+      faecher.forEach(f => {
+        priorityMap[f.subject] = f.is_priority ?? false;
+      });
       setPriorities(priorityMap);
     } catch (error) {
+      // Nichts zum Ändern anbieten: Bis 30.12.2026 standen hier die Vorgaben, und der nächste Tipp überschrieb damit
+      // alle Regeln des Kindes.
       console.error('Error loading child settings:', error);
-      toast({
-        title: "Fehler",
-        description: "Einstellungen konnten nicht geladen werden.",
-        variant: "destructive",
-      });
+      setLadeFehler(true);
     } finally {
       setLoading(false);
     }
@@ -266,59 +253,69 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
   // steht leise unter den Regeln ("Wird gespeichert …"). Nur Fehler melden sich.
   const einstellungenRef = useRef(settings);
   einstellungenRef.current = settings;
-  const ausstehend = useRef<{ vorher: ChildSettings | null; timer: number | null }>({ vorher: null, timer: null });
+  // Nur die geänderten Werte schreiben: Das zweite Elternteil kann gleichzeitig andere Regeln desselben Kindes ändern
+  const ausstehend = useRef<{ vorher: ChildSettings; geaendert: Partial<ChildSettings>; timer: number } | null>(null);
 
-  const schreibeEinstellungen = async (werte: ChildSettings) => {
-    const { data: vorhanden } = await supabase
+  const schreibeEinstellungen = async (geaendert: Partial<ChildSettings>) => {
+    const { data, error } = await supabase
       .from('child_settings')
-      .select('id')
+      .update({ ...geaendert, updated_at: new Date().toISOString() })
       .eq('child_id', childId)
-      .maybeSingle();
-    if (vorhanden) {
-      const { error } = await supabase
-        .from('child_settings')
-        .update({ ...werte, updated_at: new Date().toISOString() })
-        .eq('child_id', childId);
-      if (error) throw error;
-    } else {
-      const { error } = await supabase
-        .from('child_settings')
-        .insert({ parent_id: parentId, child_id: childId, ...werte });
-      if (error) throw error;
-    }
+      .select('id');
+    if (error) throw error;
+    if (data.length > 0) return;
+    const { error: neuError } = await supabase
+      .from('child_settings')
+      .insert({ parent_id: parentId, child_id: childId, ...einstellungenRef.current, ...geaendert });
+    if (neuError) throw neuError;
   };
 
   const fehler = () => sonnerToast.error('Konnte nicht gespeichert werden. Bitte versuch es noch einmal.');
 
+  // Kein onSettingsChanged: Das laedt die ganze Familie neu und liess die
+  // Seite bei jedem Plus/Minus flackern. Grenzen und Sekunden braucht das
+  // Eltern-Dashboard nicht.
+  const speichereAusstehende = async () => {
+    const offen = ausstehend.current;
+    if (!offen) return;
+    window.clearTimeout(offen.timer);
+    ausstehend.current = null;
+    setSaving(true);
+    try {
+      await schreibeEinstellungen(offen.geaendert);
+    } catch (error) {
+      console.error('Error saving child settings:', error);
+      const zurueck = { ...einstellungenRef.current };
+      for (const k of Object.keys(offen.geaendert) as (keyof ChildSettings)[]) {
+        if (!(k in (ausstehend.current?.geaendert ?? {}))) Object.assign(zurueck, { [k]: offen.vorher[k] });
+      }
+      einstellungenRef.current = zurueck;
+      setSettings(zurueck);
+      fehler();
+    } finally {
+      setSaving(false);
+    }
+  };
+  const speichereRef = useRef(speichereAusstehende);
+  speichereRef.current = speichereAusstehende;
+
   const updateSetting = (key: keyof ChildSettings, value: number) => {
     const jetzt = einstellungenRef.current;
     if (jetzt[key] === value) return;
-    if (!ausstehend.current.vorher) ausstehend.current.vorher = jetzt;
+    const offen = ausstehend.current;
+    if (offen) window.clearTimeout(offen.timer);
+    ausstehend.current = {
+      vorher: offen?.vorher ?? jetzt,
+      geaendert: { ...offen?.geaendert, [key]: value },
+      timer: window.setTimeout(() => void speichereRef.current(), 700),
+    };
     const neu = { ...jetzt, [key]: value };
     einstellungenRef.current = neu;
     setSettings(neu);
-    if (ausstehend.current.timer) window.clearTimeout(ausstehend.current.timer);
-    ausstehend.current.timer = window.setTimeout(async () => {
-      const vorher = ausstehend.current.vorher;
-      ausstehend.current = { vorher: null, timer: null };
-      const werte = einstellungenRef.current;
-      setSaving(true);
-      try {
-        // Kein onSettingsChanged: Das laedt die ganze Familie neu und liess die
-        // Seite bei jedem Plus/Minus flackern. Grenzen und Sekunden braucht das
-        // Eltern-Dashboard nicht.
-        await schreibeEinstellungen(werte);
-      } catch (error) {
-        console.error('Error saving child settings:', error);
-        if (vorher) { setSettings(vorher); einstellungenRef.current = vorher; }
-        fehler();
-      } finally {
-        setSaving(false);
-      }
-    }, 700);
   };
 
-  useEffect(() => () => { if (ausstehend.current.timer) window.clearTimeout(ausstehend.current.timer); }, []);
+  // Seite verlassen, bevor die 700 ms um sind: noch speichern, nicht verwerfen
+  useEffect(() => () => void speichereRef.current(), []);
 
   const aendereKlasse = async (neu: number) => {
     const vorher = grade;
@@ -342,25 +339,18 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
   // Faecher geschrieben (wie frueher beim Speichern). Sonst gilt fuer nicht
   // eingetragene Faecher "sichtbar", auch wenn die Klassenstufe sie nicht hat.
   const schreibeFach = async (fach: string, sichtbar: boolean, schwerpunkt: boolean) => {
-    const { data: vorhanden } = await supabase
+    const { data, error } = await supabase
       .from('child_subject_visibility')
-      .select('id')
+      .update({ is_visible: sichtbar, is_priority: schwerpunkt, updated_at: new Date().toISOString() })
       .eq('child_id', childId)
       .eq('subject', fach)
-      .maybeSingle();
-    if (vorhanden) {
-      const { error } = await supabase
-        .from('child_subject_visibility')
-        .update({ is_visible: sichtbar, is_priority: schwerpunkt, updated_at: new Date().toISOString() } as any)
-        .eq('child_id', childId)
-        .eq('subject', fach);
-      if (error) throw error;
-    } else {
-      const { error } = await supabase
-        .from('child_subject_visibility')
-        .insert({ parent_id: parentId, child_id: childId, subject: fach, is_visible: sichtbar, is_priority: schwerpunkt } as any);
-      if (error) throw error;
-    }
+      .select('id');
+    if (error) throw error;
+    if (data.length > 0) return;
+    const { error: neuError } = await supabase
+      .from('child_subject_visibility')
+      .insert({ parent_id: parentId, child_id: childId, subject: fach, is_visible: sichtbar, is_priority: schwerpunkt });
+    if (neuError) throw neuError;
   };
 
   const aendereFach = async (fach: string, aenderung: { sichtbar?: boolean; schwerpunkt?: boolean }) => {
@@ -392,6 +382,15 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
     return (
       <div className="flex items-center justify-center py-8">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (ladeFehler) {
+    return (
+      <div role="alert" className="space-y-3 rounded-2xl border border-karo p-4 text-sm text-tinte">
+        <p>Die Regeln von {childName} konnten nicht geladen werden. Prüfe die Internetverbindung.</p>
+        <Button variant="outline" size="sm" onClick={() => void loadSettings()}>Noch einmal laden</Button>
       </div>
     );
   }

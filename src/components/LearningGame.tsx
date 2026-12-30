@@ -178,6 +178,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   const vorleser = useVorlesen(grade);
   const [showCompletionScreen, setShowCompletionScreen] = useState(false);
   const [sessionSaved, setSessionSaved] = useState(false);
+  const [rundenId] = useState(() => crypto.randomUUID());
   const [newAchievements, setNewAchievements] = useState<any[]>([]);
   const [showAchievementPopup, setShowAchievementPopup] = useState(false);
   const [achievementBonusMinutes, setAchievementBonusMinutes] = useState(0);
@@ -880,8 +881,9 @@ export const LearningGame: React.FC<LearningGameProps> = ({
       }
       
       // Save session to database
-      if (user && !sessionSaved) {
+      const speichern = async () => {
         const result = await saveSession({
+          id: rundenId,
           category: subject,
           grade,
           correctAnswers: score,
@@ -1024,10 +1026,13 @@ export const LearningGame: React.FC<LearningGameProps> = ({
             console.error('❌ Error checking streak:', error);
           }
         } else {
-          console.error('❌ Failed to save session:', result.error);
-          toast.error('Fehler beim Speichern der Session');
+          toast.error('Deine Runde konnte nicht gespeichert werden. Prüfe die Internetverbindung.', {
+            duration: 60000,
+            action: { label: 'Noch einmal', onClick: () => void speichern() },
+          });
         }
-      }
+      };
+      if (user && !sessionSaved) await speichern();
     } else {
       setCurrentIndex(prev => prev + 1);
       resetAnswerState();

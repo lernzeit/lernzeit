@@ -100,10 +100,11 @@ export function EarnedTimeWidget({ userId, hasParentLink }: EarnedTimeWidgetProp
 
       const minutesToRequest = freshAvailableMinutes;
 
-      const { data: relationships } = await supabase
+      const { data: relationships, error: elternFehler } = await supabase
         .from('parent_child_relationships')
         .select('parent_id')
         .eq('child_id', userId);
+      if (elternFehler) throw elternFehler;
 
       if (!relationships || relationships.length === 0) {
         toast({
@@ -150,7 +151,7 @@ export function EarnedTimeWidget({ userId, hasParentLink }: EarnedTimeWidgetProp
       await refreshAvailableMinutes();
       toast({
         title: "Fehler",
-        description: "Es ist ein unerwarteter Fehler aufgetreten.",
+        description: "Das hat nicht geklappt. Prüfe die Internetverbindung und versuch es noch einmal.",
         variant: "destructive",
       });
     } finally {

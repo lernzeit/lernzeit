@@ -49,7 +49,6 @@ import { EarnedTimeWidget } from '@/components/EarnedTimeWidget';
 import { ProfileEdit } from '@/components/ProfileEdit';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarById } from '@/data/avatars';
-import { useChildSettings } from '@/hooks/useChildSettings';
 import { useScreenTimeLimit } from '@/hooks/useScreenTimeLimit';
 import { useStreak } from '@/hooks/useStreak';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
@@ -121,11 +120,6 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
     }
   };
 
-  // Use the existing useChildSettings hook for children
-  const { settings: childSettings, loading: childSettingsLoading } = useChildSettings(
-    profile?.role === 'child' ? user?.id || '' : ''
-  );
-  
   // Use screen time limit hook for children
   const { isAtLimit, remainingMinutes, getDailyLimit, todayMinutesUsed, todayApprovedMinutes, todayAchievementMinutes, todayAchievementDetails, refreshUsage, loading: usageLoading } = useScreenTimeLimit(
     profile?.role === 'child' ? user?.id || '' : ''
@@ -187,39 +181,26 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
   useAppStandMelden(user?.id, profile?.role === 'child');
 
   // Check for parent-child relationship
-  const checkParentLink = async () => {
+  const checkParentLink = async (versuch = 0) => {
     if (!user?.id || profile?.role !== 'child') {
       setHasParentLink(false);
       setCheckingParentLink(false);
       return;
     }
 
-    try {
-      setCheckingParentLink(true);
-      console.log('🔍 Checking parent link for child:', user.id);
-      
-      const { data, error } = await supabase
-        .from('parent_child_relationships')
-        .select('parent_id')
-        .eq('child_id', user.id)
-        .limit(1);
-
-      console.log('🔍 Parent link query result:', { data, error });
-
-      if (error) {
-        console.error('❌ Error checking parent link:', error);
-        setHasParentLink(false);
-      } else {
-        const linked = !!(data && data.length > 0 && data[0].parent_id);
-        console.log('✅ Parent link status:', linked ? 'LINKED' : 'NOT LINKED');
-        setHasParentLink(linked);
-      }
-    } catch (error) {
-      console.error('❌ Error in checkParentLink:', error);
-      setHasParentLink(false);
-    } finally {
-      setCheckingParentLink(false);
+    const { data, error } = await supabase
+      .from('parent_child_relationships')
+      .select('parent_id')
+      .eq('child_id', user.id)
+      .limit(1);
+    if (error) {
+      // Unbekannt heißt nicht „nicht verbunden“: keine Karte „Mit Eltern verbinden“, später noch einmal nachsehen
+      console.error('Error checking parent link:', error);
+      if (versuch < 5) window.setTimeout(() => void checkParentLink(versuch + 1), 5000 * (versuch + 1));
+      return;
     }
+    setHasParentLink(data.length > 0);
+    setCheckingParentLink(false);
   };
 
   useEffect(() => {
@@ -667,7 +648,7 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
               <Button size="lg" className="w-full text-base" onClick={() => onStartGame(klasse)}>
                 {isAtLimit ? 'Weiter üben' : 'Lernen starten'}
               </Button>
-              <EarnedTimeWidget userId={user.id} hasParentLink={hasParentLink} />
+              <EarnedTimeWidget userId={user.id} hasParentLink={hasParentLink || checkingParentLink} />
             </div>
           </section>
 

@@ -33,8 +33,9 @@ export function RuhezeitEinstellung({ childId }: { childId: string }) {
       .select('ruhezeit_von, ruhezeit_bis')
       .eq('child_id', childId)
       .maybeSingle()
-      .then(({ data }) => {
-        if (!aktiv) return;
+      .then(({ data, error }) => {
+        // Bei einem Fehler nichts zeigen, sonst stünde hier „aus“, obwohl eine Ruhezeit gilt
+        if (!aktiv || error) return;
         setVon(data?.ruhezeit_von ?? null);
         setBis(data?.ruhezeit_bis ?? null);
         setGeladen(true);
@@ -43,14 +44,17 @@ export function RuhezeitEinstellung({ childId }: { childId: string }) {
   }, [childId]);
 
   const speichern = async (neuVon: number | null, neuBis: number | null) => {
+    const vorher = { von, bis };
     setVon(neuVon); setBis(neuBis);
     setSpeichert(true); setFehler(false);
-    const { error } = await supabase
+    const { data } = await supabase
       .from('child_settings')
       .update({ ruhezeit_von: neuVon, ruhezeit_bis: neuBis })
-      .eq('child_id', childId);
+      .eq('child_id', childId)
+      .select('id');
     setSpeichert(false);
-    setFehler(Boolean(error));
+    // Nicht gespeichert (Fehler oder keine Zeile): wieder anzeigen, was wirklich gilt
+    if (!data?.length) { setVon(vorher.von); setBis(vorher.bis); setFehler(true); }
   };
 
   if (!geladen) return null;

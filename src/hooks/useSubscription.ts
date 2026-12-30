@@ -109,8 +109,8 @@ function aktualisiere(userId: string): Promise<void> {
         speicher.stand = 0;
         speicher.versuche += 1;
         if (speicher.versuche >= MAX_VERSUCHE) {
-          // Erst nach dem letzten Versuch gilt "abgemeldet" (wie bisher).
-          setze(ABGEMELDET);
+          // Erst nach dem letzten Versuch gilt "abgemeldet" (wie bisher). Ohne Verbindung bleibt der letzte Stand.
+          setze(state.error ? state : ABGEMELDET);
         } else if (!speicher.wiederholung) {
           speicher.wiederholung = setTimeout(() => {
             speicher.wiederholung = null;
@@ -239,19 +239,21 @@ async function lade(userId: string): Promise<{ state: SubscriptionState; gueltig
     // Fallback: check local subscriptions table
     try {
       let userIdToCheck = userId;
-      const { data: relationships } = await supabase
+      const { data: relationships, error: elternFehler } = await supabase
         .from('parent_child_relationships')
         .select('parent_id')
         .eq('child_id', userId)
         .limit(1);
+      if (elternFehler) throw elternFehler;
       const relationship = relationships?.[0] || null;
       if (relationship?.parent_id) userIdToCheck = relationship.parent_id;
 
-      const { data: sub } = await supabase
+      const { data: sub, error: aboFehler } = await supabase
         .from('subscriptions')
         .select('*')
         .eq('user_id', userIdToCheck)
         .maybeSingle();
+      if (aboFehler) throw aboFehler;
 
       if (sub) {
         const plan = (sub.plan as 'free' | 'premium') || 'free';

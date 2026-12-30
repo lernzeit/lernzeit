@@ -88,9 +88,9 @@ export function useReviewQueue(userId?: string) {
         .eq('user_id', userId)
         .eq('question_text', question.questionText)
         .eq('is_retired', false)
-        .maybeSingle();
+        .limit(1);
 
-      if (existing) {
+      if (existing?.length) {
         // Already in queue – reset next_review_at to tomorrow
         await supabase
           .from('review_queue')
@@ -98,7 +98,7 @@ export function useReviewQueue(userId?: string) {
             next_review_at: new Date(Date.now() + REVIEW_INTERVALS_HOURS[0] * 3600_000).toISOString(),
             updated_at: new Date().toISOString(),
           })
-          .eq('id', existing.id);
+          .eq('id', existing[0].id);
         return;
       }
 
