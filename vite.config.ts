@@ -154,20 +154,6 @@ export default defineConfig(({ mode }) => ({
             // liefert ein alter Worker immer wieder dieselben Fragen aus.
             urlPattern: /^https:\/\/[a-z0-9-]+\.supabase\.co\/.*/i,
             handler: 'NetworkOnly'
-          },
-          {
-            urlPattern: /^https:\/\/api\./i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              },
-              cacheableResponse: {
-                statuses: [0, 200]
-              }
-            }
           }
         ]
       }

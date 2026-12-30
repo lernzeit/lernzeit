@@ -6,8 +6,6 @@
  * else returns `applicable: false` so the caller can fall back to an LLM check.
  */
 
-import { evaluate } from 'https://esm.sh/mathjs@13.2.0';
-
 export interface MathValidationResult {
   /** false → deterministic validation not possible, use the LLM fallback. */
   applicable: boolean;
@@ -76,7 +74,7 @@ function toBase(value: number, unit: string | null): { value: number; dim: strin
   return { value: value * info.factor, dim: info.dim };
 }
 
-/** Normalises German math notation to something mathjs understands. */
+/** Bringt deutsche Schreibweisen (1.000, 3,5, ·, :, „mal“) in die Form für `berechne`. */
 export function normalizeExpression(input: string): string {
   return input
     .replace(/[−–—]/g, '-')
@@ -116,17 +114,40 @@ export function normalizeExpression(input: string): string {
 
 // Kein ":" in der Zeichenklasse: Eine echte Division ist zu diesem Zeitpunkt
 // bereits zu "/" normalisiert. Bliebe ":" hier drin, wuerde der Ausdruck in
-// "Aufgabe 3: 4 + 5" bei der 3 beginnen — safeEvaluate lehnte das zwar ab,
+// "Aufgabe 3: 4 + 5" bei der 3 beginnen — `berechne` lehnte das zwar ab,
 // aber damit ginge auch die auswertbare Rechnung "4 + 5" verloren.
 const EXPRESSION_RE = /(-?\d+(?:[.,]\d+)?(?:\s*[+\-*/·×÷]\s*\(?-?\d+(?:[.,]\d+)?\)?)+)/;
 
-function safeEvaluate(expr: string): number | null {
-  if (!/^[\d\s().,+\-*/]+$/.test(expr)) return null;
+/**
+ * Rechnet + - * / mit Klammern aus; null bei allem anderen. Bis 30.12.2026 mit mathjs 13.2.0 von esm.sh:
+ * ein halbes Megabyte für vier Rechenarten und mit bekannten Lücken in `evaluate` (GHSA-29qv-4j9f-fjw5).
+ */
+export function berechne(ausdruck: string): number | null {
+  const teile = ausdruck.match(/\d+(?:\.\d+)?|\S/g) ?? [];
+  let i = 0;
+  const faktor = (): number => {
+    const t = teile[i++];
+    if (t === '-') return -faktor();
+    if (t === '+') return faktor();
+    if (t !== '(') return Number(t ?? NaN);
+    const wert = summe();
+    return teile[i++] === ')' ? wert : NaN;
+  };
+  const produkt = (): number => {
+    let wert = faktor();
+    while (teile[i] === '*' || teile[i] === '/') wert = teile[i++] === '*' ? wert * faktor() : wert / faktor();
+    return wert;
+  };
+  const summe = (): number => {
+    let wert = produkt();
+    while (teile[i] === '+' || teile[i] === '-') wert = teile[i++] === '+' ? wert + produkt() : wert - produkt();
+    return wert;
+  };
   try {
-    const result = evaluate(expr);
-    return typeof result === 'number' && Number.isFinite(result) ? result : null;
+    const ergebnis = summe();
+    return i === teile.length && Number.isFinite(ergebnis) ? ergebnis : null;
   } catch {
-    return null;
+    return null; // zu tief verschachtelt
   }
 }
 
@@ -229,7 +250,7 @@ export function validateMath(question: string, statedAnswer: string): MathValida
     return NOT_APPLICABLE('fraction_notation');
   }
   if (expr) {
-    const value = safeEvaluate(expr[1]);
+    const value = berechne(expr[1]);
     if (value !== null) {
       // Take a trailing unit from the question if present, e.g. "3 m + 2 m = ? m"
       const unitInQuestion = q.match(/\d\s*(mm|cm|dm|km|kg|mg|ml|cl|min|std|sek|[mgltsh€])\b/i);

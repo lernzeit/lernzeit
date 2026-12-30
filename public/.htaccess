@@ -39,6 +39,9 @@ AddDefaultCharset utf-8
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # Niemand darf LernZeit unsichtbar in eine fremde Seite einbetten (untergeschobene Klicks)
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Content-Security-Policy "frame-ancestors 'self'"
 
   # HTML, Service Worker und Manifest immer neu prüfen, damit neue Fassungen sofort ankommen
   <FilesMatch "(\.html|\.webmanifest|^sw\.js|^registerSW\.js|^workbox-.*\.js)$">

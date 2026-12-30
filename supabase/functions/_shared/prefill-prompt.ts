@@ -8,7 +8,7 @@
 
 import { hatKontaktdaten } from './kontaktdaten.ts';
 import { ladeAktiveRegeln, regelBlock, waehleRegeln } from './prompt-regeln.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import {
   answerableFromMemoryRule,
   answerFormatRule,
@@ -349,7 +349,8 @@ export function parseAndValidate(
     const cleaned = rawJson.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
     parsed = JSON.parse(cleaned);
   } catch {
-    console.warn('JSON parse failed for:', rawJson?.substring(0, 200));
+    // Länge und Ende zeigen, ob die Antwort abgeschnitten wurde (Dauerschleife des Modells) oder nur ein Zeichen stört
+    console.warn(`JSON parse failed (${rawJson?.length ?? 0} Zeichen): ${rawJson?.slice(0, 160)} … ${rawJson?.slice(-160)}`);
     return null;
   }
 
@@ -432,7 +433,7 @@ export function parseAndValidate(
  * Aktive Regeln aus `prompt_rules` einmal laden; `blockFuer(fach, klasse)` liefert
  * je Frage hoechstens 3 passende (vorher alle aktiven in jedem Prompt).
  */
-export async function loadRulesBlock(client: ReturnType<typeof createClient>): Promise<{ blockFuer: (fach: string, klasse: number) => string; count: number }> {
+export async function loadRulesBlock(client: SupabaseClient): Promise<{ blockFuer: (fach: string, klasse: number) => string; count: number }> {
   const regeln = await ladeAktiveRegeln(client);
   return {
     blockFuer: (fach: string, klasse: number) => regelBlock(waehleRegeln(regeln, fach, klasse)),

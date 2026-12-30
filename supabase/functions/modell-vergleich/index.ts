@@ -33,7 +33,7 @@
  * Die Fragen landen in `modell_vergleich`, nicht im Fragen-Cache.
  */
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { callAI } from '../_shared/ai-client.ts';
 import {
   buildQuestionPrompt,
@@ -135,7 +135,7 @@ async function modelle(suche: string[]): Promise<unknown> {
  * „erstelle etwas anderes" angehaengt. Feste Auswahl (aelteste acht), damit
  * jedes Modell denselben Prompt bekommt.
  */
-async function ausschluss(client: ReturnType<typeof createClient>, grade: number, subject: string): Promise<string[]> {
+async function ausschluss(client: SupabaseClient, grade: number, subject: string): Promise<string[]> {
   const { data } = await client
     .from('ai_question_cache')
     .select('question_text')
@@ -201,7 +201,7 @@ async function erzeugeEine(
   }
 }
 
-async function erzeugen(client: ReturnType<typeof createClient>, lauf: string, modelle: ModellWahl[]) {
+async function erzeugen(client: SupabaseClient, lauf: string, modelle: ModellWahl[]) {
   const withinDeadline = makeDeadline(110_000);
   const { data: vorhanden } = await client.from('modell_vergleich').select('slot, modell').eq('lauf', lauf);
   const erledigt = new Set((vorhanden ?? []).map((r: { slot: number; modell: string }) => `${r.slot}|${r.modell}`));
@@ -258,7 +258,7 @@ async function erzeugen(client: ReturnType<typeof createClient>, lauf: string, m
   return { fertig, offen: offen.length };
 }
 
-async function pruefen(client: ReturnType<typeof createClient>, lauf: string) {
+async function pruefen(client: SupabaseClient, lauf: string) {
   const withinDeadline = makeDeadline(110_000);
   const { data: zeilen } = await client
     .from('modell_vergleich')

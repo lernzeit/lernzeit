@@ -64,7 +64,7 @@ for (const d of dateien) {
   pruefe(r.status === 200 && /javascript|css/.test(r.typ), d, `${r.status} ${r.typ}`);
   pruefe(/immutable/.test(r.cache), `${d}: lange zwischengespeichert`, r.cache || 'kein Cache-Control');
 }
-for (const k of ['strict-transport-security', 'x-content-type-options', 'referrer-policy']) pruefe(wurzel.kopf.has(k), `Kopfzeile ${k}`);
+for (const k of ['strict-transport-security', 'x-content-type-options', 'referrer-policy', 'x-frame-options']) pruefe(wurzel.kopf.has(k), `Kopfzeile ${k}`);
 if (!ohneHttps) {
   try {
     const r = await fetch(`${B.replace('https:', 'http:')}/start`, { redirect: 'manual' });

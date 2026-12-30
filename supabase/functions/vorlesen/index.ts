@@ -14,7 +14,7 @@
  * höchstens TAGES_GRENZE neu erzeugte Stücke (Tabelle `vorlesen_tag`).
  * Ältere Monatsordner räumt die Funktion selbst auf (einmal je Tag).
  */
-import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
 import { Mp3Encoder } from "npm:@breezystack/lamejs@1.2.7";
 import { logMetric } from "../_shared/model-config.ts";
 
@@ -118,7 +118,7 @@ async function erzeugen(text: string, apiKey: string): Promise<Erzeugt> {
 
 let aufgeraeumtAm = "";
 /** Monatsordner vor dem vorigen Monat löschen (einmal je Tag und Instanz). */
-async function aufraeumen(sb: ReturnType<typeof createClient>) {
+async function aufraeumen(sb: SupabaseClient) {
   const heute = new Date().toISOString().slice(0, 10);
   if (aufgeraeumtAm === heute) return;
   aufgeraeumtAm = heute;
@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
     (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: PromiseLike<unknown>) => void } })
       .EdgeRuntime?.waitUntil(aufraeumen(sb).catch((e) => console.warn("vorlesen aufräumen:", e)));
 
-    return new Response(mp3, { headers: { ...corsHeaders, "Content-Type": "audio/mpeg", "x-vorlesen-cache": "neu" } });
+    return new Response(mp3 as BodyInit, { headers: { ...corsHeaders, "Content-Type": "audio/mpeg", "x-vorlesen-cache": "neu" } });
   } catch (err) {
     console.error("vorlesen:", err);
     return json({ error: "Vorlesen fehlgeschlagen" }, 502);

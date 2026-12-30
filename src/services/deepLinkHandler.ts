@@ -41,6 +41,8 @@ export async function initDeepLinkHandler() {
 
     // Link aus „Passwort vergessen?“, den iOS/Android direkt in der App öffnet: anmelden, dann Formular
     const uebernimmPasswortLink = async (rawUrl: string): Promise<boolean> => {
+      // Supabase leitet immer auf lernzeit.app; über das eigene Schema kommt so ein Link nur von Fremden
+      if (!/^https:\/\/(www\.)?lernzeit\.app\//i.test(rawUrl)) return false;
       const daten = passwortLinkDaten(rawUrl);
       if (!daten) return false;
       const { supabase } = await import('@/lib/supabase');

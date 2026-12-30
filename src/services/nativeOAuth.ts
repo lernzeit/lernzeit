@@ -38,6 +38,34 @@ export function istNativeApp(): boolean {
 }
 
 /**
+ * Eigener Client nur für diesen Weg, mit PKCE (30.12.2026): Der Rücksprung trägt nur einen Einmal-Code, der ohne den
+ * hier gemerkten Prüfwert wertlos ist. Vorher standen die Zugangsdaten selbst in `de.lernzeit.app://auth#…`; eine
+ * fremde App, die dasselbe Schema anmeldet, hätte sie mitlesen können, und jede Webseite konnte die App über so einen
+ * Link in ein fremdes Konto umschalten. Der Haupt-Client bleibt ohne PKCE: Links aus E-Mails öffnen Eltern oft auf
+ * einem anderen Gerät.
+ */
+async function anmeldeClient() {
+  const [{ createClient }, { SUPABASE_PROJECT_URL, SUPABASE_ANON_KEY }] = await Promise.all([
+    import('@supabase/supabase-js'),
+    import('@/integrations/supabase/client'),
+  ]);
+  return createClient(SUPABASE_PROJECT_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      flowType: 'pkce',
+      storageKey: 'lernzeit-oauth',
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storage: {
+        getItem: (name) => localStorage.getItem(name),
+        // Nur den Prüfwert behalten (auch falls Android die App währenddessen beendet), nie die Sitzung
+        setItem: (name, wert) => { if (name.endsWith('-code-verifier')) localStorage.setItem(name, wert); },
+        removeItem: (name) => localStorage.removeItem(name),
+      },
+    },
+  });
+}
+
+/**
  * Startet die Anmeldung im Browserfenster der App. Kehrt zurück, sobald das
  * Fenster offen ist. `beimSchliessen` läuft, wenn das Fenster zugeht — auch
  * wenn der Nutzer abbricht —, damit der Anmeldebildschirm nicht im
@@ -48,8 +76,7 @@ export async function oauthImAppBrowser(
   queryParams?: Record<string, string>,
   beimSchliessen?: () => void,
 ): Promise<void> {
-  const { supabase } = await import('@/lib/supabase');
-  const { data, error } = await supabase.auth.signInWithOAuth({
+  const { data, error } = await (await anmeldeClient()).auth.signInWithOAuth({
     provider,
     options: {
       redirectTo: NATIVE_AUTH_REDIRECT,
@@ -83,10 +110,8 @@ function parameter(rawUrl: string): URLSearchParams {
 /**
  * Nimmt den Rücksprung nach der Anmeldung entgegen. Gibt `false` zurück,
  * wenn die Adresse kein Anmelde-Rücksprung ist — dann behandelt der
- * Deep-Link-Handler sie wie bisher.
- *
- * Versteht beide Varianten, die Supabase liefern kann: Tokens im Fragment
- * (implicit, Standard dieses Clients) und einen Code (PKCE).
+ * Deep-Link-Handler sie wie bisher. Zugangsdaten in der Adresse nimmt sie
+ * nicht an, nur den Code einer hier begonnenen Anmeldung.
  */
 export async function uebernimmOAuthRueckkehr(rawUrl: string): Promise<boolean> {
   if (!rawUrl?.toLowerCase().startsWith(NATIVE_AUTH_REDIRECT)) return false;
@@ -104,19 +129,13 @@ export async function uebernimmOAuthRueckkehr(rawUrl: string): Promise<boolean> 
   }
 
   try {
-    const { supabase } = await import('@/lib/supabase');
     const code = p.get('code');
-    const accessToken = p.get('access_token');
-    const refreshToken = p.get('refresh_token');
-    if (code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) throw error;
-    } else if (accessToken && refreshToken) {
-      const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-      if (error) throw error;
-    } else {
-      throw new Error('Der Rücksprung enthielt keine Anmeldedaten.');
-    }
+    if (!code) throw new Error('Der Rücksprung enthielt keine Anmeldedaten.');
+    const { data, error } = await (await anmeldeClient()).auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    const { supabase } = await import('@/lib/supabase');
+    const { error: sitzungFehler } = await supabase.auth.setSession(data.session);
+    if (sitzungFehler) throw sitzungFehler;
   } catch (err) {
     console.error('[nativeOAuth] Sitzung nicht übernommen:', err);
     toast.error('Anmeldung nicht abgeschlossen', {

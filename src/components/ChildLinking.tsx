@@ -21,15 +21,9 @@ export function ChildLinking({ userId, onLinked }: ChildLinkingProps) {
   const handleSubmitCode = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (invitationCode.length !== 6) {
-      console.log('❌ Code length invalid:', invitationCode.length);
-      return;
-    }
+    if (invitationCode.length !== 6) return;
 
-    console.log('🚀 Starting linking process with code:', invitationCode.toUpperCase(), 'userId:', userId);
-    const success = await useInvitationCode(invitationCode.toUpperCase(), userId);
-    console.log('✅ Linking result:', success);
-    
+    const success = await useInvitationCode(invitationCode, userId);
     if (success) {
       trackFireAndForget('child_linked_later', {});
       setIsLinked(true);

@@ -14,13 +14,11 @@
  * andere laeuft unveraendert, crypto.subtle inklusive.
  */
 import * as esbuild from 'esbuild';
-import { readFileSync, readdirSync, statSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { createRequire } from 'node:module';
 
-const erfordere = createRequire(import.meta.url);
 
 const wurzel = new URL('../supabase/functions/', import.meta.url).pathname;
 
@@ -104,32 +102,12 @@ module.exports = new Proxy(function () {}, {
 `;
 
 const gestubbteFernmodule = new Set();
-const umgebogeneFernmodule = new Set();
 
 const shims = {
   name: 'deno-shims',
   setup(build) {
     build.onResolve({ filter: /^https:\/\/deno\.land\/.*assert/ }, () => ({ path: 'assert', namespace: 'shim' }));
-    // Fernmodule werden ersetzt — bis auf die wenigen, bei denen der Test
-    // sonst nichts mehr beweist.
-    //
-    // mathjs ist der Fall: Der Validator rechnet damit, und ein Platzhalter
-    // wuerde genau die Rechnung ueberspringen, um die es geht.
-    //
-    // Bewusst KEINE allgemeine Regel "nimm alles, was in node_modules liegt".
-    // supabase-js zieht ueber CommonJS Node-Bausteine wie `stream` nach, die
-    // sich in das ESM-Buendel hier nicht aufloesen lassen — und im Test wird
-    // der Client ohnehin nie benutzt.
-    const lokalErlaubt = new Set(['mathjs']);
     build.onResolve({ filter: /^https:\/\// }, (args) => {
-      const lokal = args.path.match(/^https:\/\/esm\.sh\/((?:@[^/@]+\/)?[^/@]+)@/)?.[1];
-      if (lokal && lokalErlaubt.has(lokal) && existsSync(new URL(`../node_modules/${lokal}/package.json`, import.meta.url))) {
-        umgebogeneFernmodule.add(`${args.path} -> node_modules/${lokal}`);
-        // Auf den echten Pfad in node_modules aufloesen. Ein blosser
-        // Paketname reicht nicht: Der Import steht in einer Datei unter
-        // supabase/functions/, und von dort aus sucht esbuild ins Leere.
-        return { path: erfordere.resolve(lokal) };
-      }
       gestubbteFernmodule.add(args.path);
       return { path: args.path, namespace: 'fern' };
     });
@@ -209,11 +187,6 @@ rmSync(arbeitsordner, { recursive: true, force: true });
 
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen.length} fehlgeschlagen ` +
             `(${dateien.length} Dateien).`);
-
-if (umgebogeneFernmodule.size) {
-  console.log(`\nAuf die lokale Fassung umgebogen:`);
-  for (const m of [...umgebogeneFernmodule].sort()) console.log(`  ${m}`);
-}
 
 if (gestubbteFernmodule.size) {
   console.log(`\nDurch Platzhalter ersetzt (scheitern erst beim Benutzen):`);

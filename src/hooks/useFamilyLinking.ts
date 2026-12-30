@@ -27,7 +27,6 @@ export function useFamilyLinking() {
 
   // Load invitation codes and linked children
   const loadFamilyData = useCallback(async (userId: string) => {
-    console.log('📊 loadFamilyData called for userId:', userId);
     try {
       setLoading(true);
       
@@ -47,23 +46,16 @@ export function useFamilyLinking() {
         .select('child_id')
         .eq('parent_id', userId);
 
-      console.log('👥 Relationships query result:', { relationships, relationshipsError });
-
       if (relationshipsError) throw relationshipsError;
 
       if (relationships && relationships.length > 0) {
         const childIds = relationships.map(rel => rel.child_id);
-        console.log('🔍 Child IDs to fetch:', childIds);
-        
         const { data: children, error: childrenError } = await supabase
           .from('profiles')
           .select('id, name, grade, username')
           .in('id', childIds);
 
-        console.log('👶 Children query result:', { children, childrenError });
-
         if (childrenError) throw childrenError;
-        console.log('👶 Loaded children:', children);
         setLinkedChildren(children || []);
       } else {
         setLinkedChildren([]);
@@ -134,52 +126,18 @@ export function useFamilyLinking() {
     }
   };
 
-  // Use invitation code (for children) - COMPREHENSIVE DEBUG VERSION
+  // Code der Eltern einlösen (Kind). Geprüft wird in claim_invitation_code.
   const useInvitationCode = async (code: string, childId: string): Promise<boolean> => {
     setLoading(true);
-    console.log('🚀🚀🚀 FULL DEBUG: Starting invitation code claim');
-    console.log('📊 Input parameters:', { code, childId });
-    
     try {
-      // STEP 0: Verify current authentication
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      console.log('🔐 Auth check:', { 
-        user: user?.id, 
-        authError,
-        matches_childId: user?.id === childId 
+      const { data, error } = await supabase.rpc('claim_invitation_code', {
+        code_to_claim: code,
+        claiming_child_id: childId,
       });
-      
-      if (authError || !user) {
-        console.log('❌ Authentication failed');
-        throw new Error('Benutzer ist nicht authentifiziert');
-      }
+      if (error) throw error;
 
-      // Use SECURITY DEFINER function to bypass RLS completely
-      console.log('🔍 Using database function to claim code...');
-      
-      const { data: functionResult, error: functionError } = await supabase.rpc(
-        'claim_invitation_code',
-        {
-          code_to_claim: code,
-          claiming_child_id: childId
-        }
-      );
-
-      console.log('🎯 Function result:', { functionResult, functionError });
-
-      if (functionError) {
-        console.log('❌ Function call failed:', functionError);
-        toast({
-          title: "Fehler",
-          description: `Database-Fehler: ${functionError.message}`,
-          variant: "destructive",
-        });
-        return false;
-      }
-
-      const result = functionResult as any;
+      const result = data as any;
       if (!result?.success) {
-        console.log('❌ Function returned error:', result?.error);
         toast({
           title: "Ungültiger Code",
           description: result?.error || 'Unbekannter Fehler',
@@ -188,35 +146,22 @@ export function useFamilyLinking() {
         return false;
       }
 
-      console.log('🎉🎉🎉 SUCCESS! Code claimed via database function!');
       toast({
         title: "Erfolgreich verknüpft!",
         description: "Du bist jetzt mit einem Elternteil verbunden.",
       });
-
-      // Reload family data to update UI
-      await loadFamilyData(result.parent_id);
-
       trackFireAndForget('invitation_code_redeemed', {});
-
       return true;
-
     } catch (error: any) {
-      console.error('💥💥💥 COMPLETE FAILURE! Full error details:');
-      console.error('Error object:', error);
-      console.error('Error message:', error?.message);
-      console.error('Error code:', error?.code);
-      console.error('Error stack:', error?.stack);
-      
+      console.error('Verknüpfen fehlgeschlagen:', error?.message);
       toast({
-        title: "Fehler",
-        description: `Verknüpfung fehlgeschlagen: ${error?.message || 'Unbekannter Fehler'}`,
+        title: "Verknüpfen hat nicht geklappt",
+        description: "Prüfe die Internetverbindung und versuche es noch einmal.",
         variant: "destructive",
       });
       return false;
     } finally {
       setLoading(false);
-      console.log('🏁 useInvitationCode completed');
     }
   };
 

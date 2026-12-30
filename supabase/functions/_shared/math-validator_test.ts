@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { validateMath } from './math-validator.ts';
+import { berechne, validateMath } from './math-validator.ts';
 
 Deno.test('addition correct', () => {
   const r = validateMath('Was ist 12 + 7?', '19');
@@ -169,4 +169,14 @@ Deno.test('Echte Rechenfehler werden weiter erkannt', () => {
   const r = validateMath('Was ist das Ergebnis von 50 - 10 - 8?', '42');
   assertEquals(r.valid, false);
   assertEquals(r.expected, '32');
+});
+
+Deno.test('berechne: Punkt vor Strich, Klammern, Vorzeichen; alles andere null', () => {
+  assertEquals(berechne('2 + 3 * 4 - 10 / 5'), 12);
+  assertEquals(berechne('3 * (4 + 5)'), 27);
+  assertEquals(berechne('100 - 20 - 5'), 75);
+  assertEquals(berechne('5 - -3 * 2'), 11);
+  assertEquals(berechne('2.5 * 4'), 10);
+  for (const x of ['', '4 + 5) * 3', '(4 + 5', '4 / 0', '1.2.3', '2 (3)', 'a + 1', '7 +']) assertEquals(berechne(x), null, x);
+  assertEquals(berechne('('.repeat(200_000) + '1'), null);
 });

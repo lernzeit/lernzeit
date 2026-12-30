@@ -1,7 +1,7 @@
 // Mail aus dem Postfach info@lernzeit.app (IONOS-SMTP) verschicken.
 // Gemeinsam fuer vertragserklaerung und abo-kuendigen (04.10.2026).
 // Secret: IONOS_POSTFACH_PASSWORT.
-import MailComposer from "npm:nodemailer@6.9.15/lib/mail-composer/index.js";
+import MailComposer from "npm:nodemailer@11.1.0/lib/mail-composer/index.js";
 import { smtpSenden } from "./mailverbindung.ts";
 
 export const POSTFACH = "info@lernzeit.app";

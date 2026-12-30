@@ -225,6 +225,11 @@ export async function smtpSenden(
   an: string,
   roh: Uint8Array,
 ): Promise<string> {
+  // Die Adresse kommt oft von Fremden; Zeilenumbruch oder spitze Klammern wären eigene SMTP-Befehle
+  if (!/^[^\s<>@]+@[^\s<>@]+$/.test(an)) {
+    l.close();
+    throw new Error("SMTP: ungültige Empfängeradresse");
+  }
   const leser = new Leser(l, 60_000);
   const schritt = async (zeile: string | null, erwartet: number[]) => {
     if (zeile !== null) await schreibeAlles(l, enc.encode(zeile + "\r\n"));

@@ -20,8 +20,9 @@
 // Secrets: IONOS_POSTFACH_PASSWORT (Benutzer ist info@lernzeit.app).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { Buffer } from "node:buffer";
-import { simpleParser } from "npm:mailparser@3.7.1";
-import MailComposer from "npm:nodemailer@6.9.15/lib/mail-composer/index.js";
+// Mails kommen von Fremden: Bis 30.12.2026 legte eine präparierte Mail mailparser 3.7.1 lahm. Fassungen aktuell halten.
+import { simpleParser } from "npm:mailparser@3.15.11";
+import MailComposer from "npm:nodemailer@11.1.0/lib/mail-composer/index.js";
 import { adresseLesen, Imap, smtpSenden } from "../_shared/mailverbindung.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -151,7 +152,7 @@ function kopfAus(h: Map<string, unknown>) {
 
 async function zerlegen(uid: number, quelle: Uint8Array): Promise<Mail> {
   // mailparser braucht einen Buffer; ein Uint8Array haelt es fuer einen Stream.
-  const p = await simpleParser(Buffer.from(quelle));
+  const p = await simpleParser(Buffer.from(quelle), { skipTextToHtml: true, skipImageLinks: true });
   const von = p.from?.value?.[0];
   const refs = Array.isArray(p.references) ? p.references : p.references ? [p.references] : [];
   const adresse = (p.replyTo?.value?.[0]?.address ?? von?.address ?? "").toLowerCase();
@@ -279,7 +280,11 @@ Deno.serve(async (req) => {
         const kunden = offen.filter((m) => !m.automatisch);
         const gelesen: Mail[] = [];
         for (const m of kunden.slice(0, PRO_AUFRUF)) {
-          const voll = await mailLesen(c, m.uid);
+          // Eine unlesbare Mail darf die übrigen nicht aufhalten
+          const voll = await mailLesen(c, m.uid).catch((e): Mail => {
+            console.error("Mail nicht lesbar", m.uid, e);
+            return { ...m, text: "(Diese Mail lässt sich nicht lesen – bitte im Postfach ansehen.)", anhaenge: [], referenzen: [] };
+          });
           if (voll) gelesen.push(voll);
         }
         const schonBeantwortet = liste.filter((m) => m.beantwortet && !bekannt.has(m.message_id)).length;

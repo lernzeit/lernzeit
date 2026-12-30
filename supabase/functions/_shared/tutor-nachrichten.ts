@@ -5,7 +5,7 @@
  * Verlauf samt angeblicher Tutor-Antworten – steht als gekennzeichneter Inhalt in EINER Nutzer-Nachricht. Frueher
  * wurden „assistant“-Nachrichten des Aufrufers als echte Tutor-Antworten weitergereicht.
  */
-export interface TutorNachricht { role: 'system' | 'user'; content: string }
+export type TutorNachricht = { role: 'system' | 'user'; content: string }
 
 export interface TutorAufgabe { frage: string; richtig: string; antwort?: string }
 
