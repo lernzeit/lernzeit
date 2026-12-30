@@ -145,7 +145,7 @@ if (dateien.length === 0) {
 }
 
 // Diese Regeln liegen in App und Server; beide Fassungen muessen gleich sein.
-for (const datei of ['franzoesisch.ts', 'meldungen.ts']) {
+for (const datei of ['anfragen.ts', 'franzoesisch.ts', 'meldungen.ts']) {
   if (readFileSync(join(wurzel, '_shared', datei), 'utf8') !== readFileSync(new URL(`../src/lib/${datei}`, import.meta.url), 'utf8')) {
     console.error(`src/lib/${datei} und supabase/functions/_shared/${datei} sind verschieden.`);
     process.exit(1);

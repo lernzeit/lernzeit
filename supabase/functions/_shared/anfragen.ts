@@ -1,4 +1,4 @@
-// Bildschirmzeit-Anfragen für Familien mit zwei Elternteilen (screen-time-request).
+// Bildschirmzeit-Anfragen für Familien mit zwei Elternteilen. Wortgleich in src/lib/ und supabase/functions/_shared/.
 
 export interface Anfrage {
   child_id: string;

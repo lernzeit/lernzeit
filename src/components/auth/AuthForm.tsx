@@ -600,10 +600,13 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
         // Claim invitation code to link with parent (nur wenn ein Code vorliegt)
         if (invitationCode) {
           try {
-            await supabase.rpc('claim_invitation_code', {
+            // rpc wirft nicht: Ein abgelaufener Code steht nur in der Antwort (bis 30.12.2026 blieb das unbemerkt)
+            const { data: verknuepft, error: claimFehler } = await supabase.rpc('claim_invitation_code', {
               code_to_claim: invitationCode,
               claiming_child_id: userId,
             });
+            if (claimFehler) throw claimFehler;
+            if (!(verknuepft as { success?: boolean } | null)?.success) throw new Error('Code ungültig oder abgelaufen');
           } catch (claimErr) {
             console.warn('Code claim failed:', claimErr);
             toast({

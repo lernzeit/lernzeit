@@ -15,7 +15,7 @@ export const FAQ: FaqEintrag[] = [
   { f: 'Wie verbinde ich mein Kind mit meinem Konto?', a: 'Tippe im Eltern-Bereich auf „Kind einladen“, bestätige die Einwilligung und tippe auf „Code erstellen“. Den Link schickst du deinem Kind mit „Link teilen“. Es öffnet ihn auf seinem eigenen Handy oder gibt den sechsstelligen Code in der App ein. Der Code gilt 7 Tage.' },
   { f: 'Braucht mein Kind eine eigene E-Mail-Adresse?', a: 'Nein. Kinder können sich auch mit einem Benutzernamen anmelden.' },
   { f: 'Wo werden die Daten gespeichert?', a: 'Auf Servern in der EU, in Frankfurt am Main.' },
-  { f: 'Kann ich mein Konto wieder löschen?', a: 'Ja, jederzeit selbst: in der App unter „Konto-Einstellungen“ und dann „Account löschen“. Dabei werden alle Daten deines Kontos und der verbundenen Kinder entfernt.' },
+  { f: 'Kann ich mein Konto wieder löschen?', a: 'Ja, jederzeit selbst: in der App unter „Konto“ ganz unten auf „Account löschen“. Die Konten deiner Kinder löschst du auf Wunsch gleich mit.' },
 ];
 
 export const FAQ_JSON_LD = {

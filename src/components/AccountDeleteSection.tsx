@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -24,15 +23,30 @@ interface AccountDeleteSectionProps {
   onDeleted: () => void;
   /** Nur bei Eltern: freiwillig nach dem Grund fragen (abwanderung_umfrage). */
   umfrageUserId?: string;
+  /** Eigener Knopf zum Öffnen; ohne Angabe der kleine Text-Knopf am Seitenende. */
+  knopf?: React.ReactNode;
 }
 
-export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUserId }: AccountDeleteSectionProps) {
+export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUserId, knopf }: AccountDeleteSectionProps) {
   const [step, setStep] = useState<'initial' | 'confirm'>('initial');
   const [gruende, setGruende] = useState<string[]>([]);
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  // Namen der verbundenen Kinder; leer bei Kindern und Eltern ohne Kind
+  const [kinder, setKinder] = useState<string[]>([]);
+  const [kinderLoeschen, setKinderLoeschen] = useState(true);
   const { toast } = useToast();
+
+  const kinderLaden = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const { data: links } = await supabase.from('parent_child_relationships').select('child_id').eq('parent_id', session.user.id);
+    const ids = (links ?? []).map((l) => l.child_id);
+    if (!ids.length) return;
+    const { data: profile } = await supabase.from('profiles').select('name').in('id', ids);
+    setKinder((profile ?? []).map((p) => p.name || 'Kind'));
+  };
 
   const handleFirstConfirm = () => {
     setStep('confirm');
@@ -55,9 +69,10 @@ export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUser
 
       const { data: rohDaten, error } = await supabase.functions.invoke('delete-account', {
         headers: { Authorization: `Bearer ${token}` },
+        body: { kinder: kinder.length > 0 && kinderLoeschen },
       });
       // Bei Status 400 (z. B. laufendes Abo) steht der Grund in der Fehler-Antwort
-      const data = await edgeAntwort<{ error?: string; message?: string; success?: boolean }>(rohDaten, error);
+      const data = await edgeAntwort<{ error?: string; message?: string; success?: boolean; kinder?: number }>(rohDaten, error);
       if (error && !data?.error) throw error;
 
       if (data?.error === 'active_subscription') {
@@ -74,7 +89,12 @@ export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUser
         throw new Error(data.message || data.error);
       }
 
-      toast({ title: 'Account gelöscht', description: 'Dein Account wurde endgültig gelöscht.' });
+      toast({
+        title: 'Account gelöscht',
+        description: data?.kinder
+          ? `Dein Account und ${data.kinder === 1 ? 'das Konto deines Kindes' : `${data.kinder} Kinder-Konten`} sind endgültig gelöscht.`
+          : 'Dein Account wurde endgültig gelöscht.',
+      });
       await supabase.auth.signOut();
       onDeleted();
     } catch (err: any) {
@@ -91,21 +111,26 @@ export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUser
 
   const handleDialogChange = (open: boolean) => {
     setDialogOpen(open);
-    if (!open) {
+    if (open) {
+      void kinderLaden();
+    } else {
       setStep('initial');
       setConfirmText('');
       setGruende([]);
+      setKinderLoeschen(true);
     }
   };
 
   return (
-    <div className="mt-8 pt-4 border-t border-border/40">
+    <div className={knopf ? undefined : 'mt-8 pt-4 border-t border-border/40'}>
       <AlertDialog open={dialogOpen} onOpenChange={handleDialogChange}>
         <AlertDialogTrigger asChild>
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-destructive transition-colors cursor-pointer">
-            <Trash2 className="h-3.5 w-3.5" />
-            Account löschen
-          </button>
+          {knopf ?? (
+            <button type="button" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-destructive transition-colors cursor-pointer">
+              <Trash2 className="h-3.5 w-3.5" />
+              Account löschen
+            </button>
+          )}
         </AlertDialogTrigger>
         <AlertDialogContent className="max-h-[90vh] overflow-y-auto">
           <AlertDialogHeader>
@@ -114,7 +139,7 @@ export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUser
               {step === 'initial' ? 'Account wirklich löschen?' : 'Letzte Bestätigung'}
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
-              <div className="space-y-3">
+              <div className="space-y-3 text-left">
                 {step === 'initial' ? (
                   <>
                     <p>
@@ -128,6 +153,18 @@ export function AccountDeleteSection({ isPremium = false, onDeleted, umfrageUser
                       <li>Eltern-Kind-Verknüpfungen</li>
                       <li>Bildschirmzeit-Einstellungen</li>
                     </ul>
+                    {kinder.length > 0 && (
+                      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm text-foreground">
+                        <Checkbox className="mt-0.5" checked={kinderLoeschen} onCheckedChange={(an) => setKinderLoeschen(an === true)} />
+                        <span>
+                          <strong>Auch {kinder.length === 1 ? 'das Konto' : 'die Konten'} von {kinder.join(', ')} löschen</strong>
+                          <span className="mt-1 block text-muted-foreground">
+                            Mit Lernstand und Erfolgen. Ohne Haken {kinder.length === 1 ? 'bleibt das Konto' : 'bleiben die Konten'} ohne
+                            Elternteil bestehen. Ein Kind, das mit einem weiteren Elternteil verbunden ist, behält sein Konto immer.
+                          </span>
+                        </span>
+                      </label>
+                    )}
                     {isPremium && (
                       <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg mt-2">
                         <Crown className="h-5 w-5 text-yellow-600 mt-0.5 shrink-0" />

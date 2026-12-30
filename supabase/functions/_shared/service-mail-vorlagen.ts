@@ -189,7 +189,7 @@ function testphaseEndetOhneKind(d: MailDaten): Mail {
     p(`deine kostenlose Testphase von LernZeit endet am <strong>${esc(datum)}</strong>. Mit deinem Konto ist bisher kein Kind verbunden.`),
     p('Du musst nichts tun: Es wird nichts abgebucht, denn du hast keine Zahlungsdaten hinterlegt. LernZeit bleibt auch danach kostenlos nutzbar – Aufgaben lösen, Bildschirmzeit verdienen, alle Fächer der Klassenstufe und beliebig viele Kinderprofile. Ein Kind verbinden kannst du jederzeit unter <strong>„Kind einladen“</strong>.'),
     knopf('LernZeit öffnen', APP_URL),
-    p('Brauchst du dein Konto nicht mehr, kannst du es in der App unter <strong>„Konto-Einstellungen“</strong> → <strong>„Account löschen“</strong> selbst löschen. Klappt etwas nicht? Antworte einfach auf diese Mail, wir helfen dir.'),
+    p('Brauchst du dein Konto nicht mehr, kannst du es in der App unter <strong>„Konto“</strong> → <strong>„Account löschen“</strong> selbst löschen. Klappt etwas nicht? Antworte einfach auf diese Mail, wir helfen dir.'),
     signatur,
   ].join('\n');
   return { betreff: titel, vorschau, html: rahmen(titel, vorschau, inhalt) };

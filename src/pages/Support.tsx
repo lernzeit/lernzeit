@@ -13,16 +13,6 @@ import {
 } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
   ArrowLeft,
   LifeBuoy,
   Mail,
@@ -35,8 +25,8 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
-import { edgeAntwort } from '@/lib/edgeAntwort';
 import { useToast } from '@/hooks/use-toast';
+import { AccountDeleteSection } from '@/components/AccountDeleteSection';
 import { META_SUPPORT } from '@/content/meta';
 import Seo from '@/components/Seo';
 import { Helmet } from 'react-helmet-async';
@@ -47,7 +37,7 @@ const PRIVACY_EMAIL = 'datenschutz@lernzeit.app';
 const FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: 'Wie verknüpfe ich Eltern- und Kinder-Account?',
-    a: 'Im Eltern-Dashboard auf „Kind hinzufügen" tippen und den angezeigten Code am Gerät des Kindes eingeben.',
+    a: 'Im Eltern-Bereich auf „Kind einladen" tippen und den angezeigten Code am Gerät des Kindes eingeben.',
   },
   {
     q: 'Wie kündige ich Premium?',
@@ -55,7 +45,7 @@ const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: 'Wie lösche ich mein Konto und alle Daten?',
-    a: 'Im Eltern-Dashboard unter „Einstellungen" → „Konto löschen". Alle Daten des Kontos und der verknüpften Kinder werden unwiderruflich entfernt.',
+    a: 'Im Eltern-Bereich unter „Konto" ganz unten auf „Account löschen". Die Konten deiner Kinder löschst du auf Wunsch gleich mit.',
   },
   {
     q: 'Mein Kind hat sein Passwort vergessen.',
@@ -146,9 +136,6 @@ const Support = () => {
   const [message, setMessage] = useState('');
   const [isAuthed, setIsAuthed] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [confirmText, setConfirmText] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -217,53 +204,6 @@ const Support = () => {
       });
     } finally {
       setExporting(false);
-    }
-  };
-
-  // Art. 17 DSGVO – Direkte Konto-Löschung via Edge Function
-  const handleDeleteAccount = async () => {
-    if (confirmText !== 'LÖSCHEN') return;
-    setDeleting(true);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData?.session?.access_token;
-      if (!token) throw new Error('Keine aktive Sitzung gefunden.');
-
-      const { data: rohDaten, error } = await supabase.functions.invoke('delete-account', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      // Bei Status 400 (z. B. laufendes Abo) steht der Grund in der Fehler-Antwort
-      const data = await edgeAntwort<{ error?: string; message?: string; success?: boolean }>(rohDaten, error);
-      if (error && !data?.error) throw error;
-
-      if (data?.error === 'active_subscription') {
-        toast({
-          title: 'Aktives Abo',
-          description:
-            data.message ?? 'Bitte kündige zuerst dein aktives Premium-Abonnement.',
-          variant: 'destructive',
-        });
-        return;
-      }
-      if (data?.error) throw new Error(data.message || data.error);
-
-      toast({
-        title: 'Konto gelöscht',
-        description: 'Dein Konto und alle Daten wurden unwiderruflich entfernt.',
-      });
-      await supabase.auth.signOut();
-      setDeleteDialogOpen(false);
-      navigate('/');
-    } catch (err) {
-      console.error('delete-account error:', err);
-      toast({
-        title: 'Löschung fehlgeschlagen',
-        description:
-          err instanceof Error ? err.message : 'Bitte versuche es erneut oder kontaktiere uns per E-Mail.',
-        variant: 'destructive',
-      });
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -343,7 +283,7 @@ const Support = () => {
               <div className="space-y-4 text-muted-foreground">
                 <div>
                   <h3 className="font-medium text-foreground">Wie verknüpfe ich Eltern- und Kinder-Account?</h3>
-                  <p>Im Eltern-Dashboard auf „Kind hinzufügen" tippen und den angezeigten Code
+                  <p>Im Eltern-Bereich auf „Kind einladen" tippen und den angezeigten Code
                   am Gerät des Kindes eingeben.</p>
                 </div>
                 <div>
@@ -354,8 +294,8 @@ const Support = () => {
                 </div>
                 <div>
                   <h3 className="font-medium text-foreground">Wie lösche ich mein Konto und alle Daten?</h3>
-                  <p>Im Eltern-Dashboard unter „Einstellungen" → „Konto löschen". Alle Daten
-                  des Kontos und der verknüpften Kinder werden unwiderruflich entfernt.</p>
+                  <p>Im Eltern-Bereich unter „Konto" ganz unten auf „Account löschen". Die Konten
+                  deiner Kinder löschst du auf Wunsch gleich mit.</p>
                 </div>
                 <div>
                   <h3 className="font-medium text-foreground">Mein Kind hat sein Passwort vergessen.</h3>
@@ -434,22 +374,19 @@ const Support = () => {
                     <Trash2 className="h-4 w-4 text-destructive" />
                     <AlertDescription className="text-sm space-y-3">
                       <p>
-                        <strong>Sofort-Löschung:</strong> Eingeloggte Eltern können ihr Konto
-                        inkl. aller Kinder-Daten direkt hier endgültig löschen.
+                        <strong>Sofort-Löschung:</strong> Eingeloggt kannst du dein Konto direkt hier
+                        endgültig löschen, als Elternteil auch die Konten deiner Kinder.
                       </p>
                       {isAuthed ? (
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => {
-                            setConfirmText('');
-                            setDeleteDialogOpen(true);
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4 mr-2" />
-                          Konto jetzt unwiderruflich löschen
-                        </Button>
+                        <AccountDeleteSection
+                          onDeleted={() => navigate('/')}
+                          knopf={
+                            <Button type="button" variant="destructive" size="sm">
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Konto jetzt unwiderruflich löschen
+                            </Button>
+                          }
+                        />
                       ) : (
                         <p className="text-muted-foreground">
                           Logge dich in der App ein, um dein Konto sofort selbst zu löschen.
@@ -528,48 +465,6 @@ const Support = () => {
           </CardContent>
         </Card>
       </div>
-
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <Trash2 className="w-5 h-5 text-destructive" />
-              Konto endgültig löschen?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Diese Aktion ist <strong>unwiderruflich</strong>. Alle Daten deines
-              Eltern-Kontos sowie aller verknüpften Kinder-Accounts werden sofort
-              und vollständig gelöscht (Art. 17 DSGVO).
-              <br /><br />
-              Tippe <strong>LÖSCHEN</strong> in Großbuchstaben zur Bestätigung:
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <Input
-            value={confirmText}
-            onChange={(e) => setConfirmText(e.target.value)}
-            placeholder="LÖSCHEN"
-            autoFocus
-          />
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                handleDeleteAccount();
-              }}
-              disabled={confirmText !== 'LÖSCHEN' || deleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleting ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Trash2 className="w-4 h-4 mr-2" />
-              )}
-              Endgültig löschen
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

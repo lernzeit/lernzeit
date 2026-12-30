@@ -209,8 +209,8 @@ export function usePushNotifications({
         {
           event: 'INSERT',
           schema: 'public',
+          // Ohne Filter: Die Zugriffsregeln liefern nur eigene Kinder, auch wenn das andere Elternteil gefragt wurde
           table: 'screen_time_requests',
-          filter: `parent_id=eq.${userId}`
         },
         async (payload) => {
           const newRecord = payload.new as any;

@@ -271,8 +271,8 @@ export function useScreenTimeRequests(role: 'child' | 'parent'): UseScreenTimeRe
     nutzerPruefen().then(({ data: { user } }) => {
       if (!user) return;
 
-      const filter =
-        role === 'child' ? `child_id=eq.${user.id}` : `parent_id=eq.${user.id}`;
+      // Eltern ohne Filter: Die Zugriffsregeln liefern nur eigene Kinder, auch wenn das andere Elternteil gefragt wurde
+      const filter = role === 'child' ? { filter: `child_id=eq.${user.id}` } : {};
 
       const channel = supabase
         .channel(`screen-time-updates-${role}-${user.id}`)
@@ -282,7 +282,7 @@ export function useScreenTimeRequests(role: 'child' | 'parent'): UseScreenTimeRe
             event: '*',
             schema: 'public',
             table: 'screen_time_requests',
-            filter,
+            ...filter,
           },
           async () => {
             const { data } = await supabase.functions.invoke('screen-time-request', {

@@ -268,16 +268,17 @@ export function useDailyChallenge(userId?: string) {
       } else {
         // Generate deterministically and save
         const generated = await generateChallenge(userId, today);
+        // Zwei Aufrufe gleichzeitig: Der zweite legt nichts an und liest unten die vorhandene Zeile
         const { data: inserted, error } = await supabase
           .from('daily_challenges')
-          .insert({
+          .upsert({
             user_id: userId,
             challenge_date: today,
             ...generated,
             challenge_params: generated.challenge_params as any,
-          })
+          }, { onConflict: 'user_id,challenge_date', ignoreDuplicates: true })
           .select()
-          .single();
+          .maybeSingle();
 
         if (inserted && !error) {
           setChallenge({
@@ -289,7 +290,6 @@ export function useDailyChallenge(userId?: string) {
             completed_at: inserted.completed_at,
           });
         } else {
-          // Might be a race condition (duplicate key), try to read again
           const { data: retry } = await supabase
             .from('daily_challenges')
             .select('*')

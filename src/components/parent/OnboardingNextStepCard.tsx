@@ -65,17 +65,17 @@ export function OnboardingNextStepCard({
     let cancelled = false;
     const check = async () => {
       if (!parentId) return;
-      const { count, error } = await supabase
-        .from('screen_time_requests')
-        .select('id', { count: 'exact', head: true })
-        .eq('parent_id', parentId);
-      if (cancelled) return;
-      if (!error && (count ?? 0) > 0) { setHasRequest(true); return; }
       // Schritt 3 ist auch erledigt, sobald ein Kind eine Runde gespielt hat
       // (31.10.2026): Ein Kind mit 29 Runden, aber ohne Anfrage (Android, Zeit
       // über Family Link) hielt die Karte sonst bei jedem Öffnen offen.
       const kinder = kinderIds ? kinderIds.split(',') : [];
       if (kinder.length > 0) {
+        const { count, error } = await supabase
+          .from('screen_time_requests')
+          .select('id', { count: 'exact', head: true })
+          .in('child_id', kinder);
+        if (cancelled) return;
+        if (!error && (count ?? 0) > 0) { setHasRequest(true); return; }
         const { count: runden, error: rundenFehler } = await supabase
           .from('game_sessions')
           .select('id', { count: 'exact', head: true })
@@ -98,14 +98,13 @@ export function OnboardingNextStepCard({
       const { data } = await supabase
         .from('child_settings')
         .select('*')
-        .eq('parent_id', parentId)
         .eq('child_id', ersterChildId)
         .maybeSingle();
       if (!cancelled && data) setLimits(data as DailyLimits & SecondsPerTask);
     };
     laden();
     return () => { cancelled = true; };
-  }, [parentId, ersterChildId]);
+  }, [ersterChildId]);
 
   // Zustand bestimmen (hasRequest: Anfrage gestellt ODER Runde gespielt)
   let step: 1 | 2 | 3 | null = null;

@@ -42,6 +42,7 @@ import { ChildSettingsEditor } from '@/components/ChildSettingsEditor';
 import { LearningPlanGenerator } from '@/components/LearningPlanGenerator';
 import { AccountDeleteSection } from '@/components/AccountDeleteSection';
 import { ChildPasswordReset } from '@/components/ChildPasswordReset';
+import { VerknuepfteEltern } from '@/components/parent/VerknuepfteEltern';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { parentalControlsService } from '@/services/parentalControlsService';
 import { useChildPlatforms } from '@/hooks/useChildPlatforms';
@@ -879,6 +880,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
 
                 {kindBereich === 'konto' && (
                   <div className="space-y-5">
+                    <VerknuepfteEltern childId={child.id} childName={child.name || 'Kind'} />
                     {child.username && <ChildPasswordReset childId={child.id} childName={child.name || 'Kind'} />}
                     <Button
                       variant="ghost"

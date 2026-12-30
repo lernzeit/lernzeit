@@ -40,8 +40,8 @@ const KontoLoeschen: React.FC = () => {
             </h1>
             <p className="text-sm text-muted-foreground mt-2">
               Du kannst dein LernZeit-Konto jederzeit selbst löschen. Alle personenbezogenen
-              Daten – inklusive verknüpfter Kinder-Konten, Lernfortschritt, Erfolge und
-              Bildschirmzeit – werden dabei unwiderruflich entfernt.
+              Daten werden dabei unwiderruflich entfernt. Die Konten deiner Kinder mit
+              Lernfortschritt, Erfolgen und Bildschirmzeit löschst du auf Wunsch gleich mit.
             </p>
           </CardHeader>
           <CardContent className="space-y-8">
@@ -52,15 +52,17 @@ const KontoLoeschen: React.FC = () => {
               </h2>
               <ol className="list-decimal list-inside space-y-1 text-sm text-muted-foreground">
                 <li>Melde dich mit deinem Eltern-Konto an.</li>
-                <li>Öffne <strong>Einstellungen</strong> im Eltern-Dashboard.</li>
+                <li>Öffne den Bereich <strong>„Konto"</strong>.</li>
+                <li>Tippe ganz unten auf <strong>„Account löschen"</strong>.</li>
                 <li>
-                  Scrolle nach unten zu <strong>„Account löschen"</strong> und bestätige mit
+                  Wähle, ob die Konten deiner Kinder mitgelöscht werden, und bestätige mit
                   dem Wort <code className="px-1 py-0.5 rounded bg-muted">LÖSCHEN</code>.
                 </li>
               </ol>
               <p className="text-sm text-muted-foreground mt-3">
-                Die Löschung erfolgt sofort. Ein aktives Premium-Abo muss vorher im
-                Kundenportal gekündigt werden.
+                Die Löschung erfolgt sofort. Ein laufendes Premium-Abo kündigst du vorher unter
+                „Abo" → „Abo kündigen" (Abo aus dem App Store oder von Google Play: in den
+                Abo-Einstellungen des Stores).
               </p>
             </section>
 
@@ -97,7 +99,8 @@ const KontoLoeschen: React.FC = () => {
               </h2>
               <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
                 <li>Profil, E-Mail-Adresse und Anmeldedaten</li>
-                <li>Alle verknüpften Kinder-Konten inkl. Lernfortschritt und Erfolgen</li>
+                <li>Auf Wunsch die Konten deiner Kinder inkl. Lernfortschritt und Erfolgen; ein Kind, das
+                  mit einem weiteren Elternteil verbunden ist, behält sein Konto</li>
                 <li>Verdiente Bildschirmzeit, Streaks, Feedback und Einstellungen</li>
                 <li>Eltern-Kind-Verknüpfungen und Bildschirmzeit-Anfragen</li>
                 <li>Push-Tokens und Benachrichtigungs-Einstellungen</li>

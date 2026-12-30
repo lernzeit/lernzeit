@@ -37,8 +37,8 @@ export function useHefte(kindId: string | undefined, klasse: number) {
       return;
     }
     try {
-      const [bez, hefte, sticker, advent] = await Promise.all([
-        supabase.from('parent_child_relationships').select('parent_id').eq('child_id', kindId).limit(1),
+      const [sichtbar, hefte, sticker, advent] = await Promise.all([
+        supabase.from('child_subject_visibility').select('subject, is_visible, is_priority').eq('child_id', kindId),
         supabase.from('kind_hefte').select('fach, farbe, sticker').eq('child_id', kindId),
         supabase.from('kind_sticker').select('sticker').eq('child_id', kindId).order('created_at', { ascending: true }),
         // Sticker aus dem Adventskalender (je geoeffnetes Tuerchen einer)
@@ -46,18 +46,11 @@ export function useHefte(kindId: string | undefined, klasse: number) {
       ]);
 
       let liste = standardFaecher();
-      const elternId = bez.data?.[0]?.parent_id;
-      if (elternId) {
-        const { data: sicht } = await supabase
-          .from('child_subject_visibility')
-          .select('subject, is_visible, is_priority')
-          .eq('parent_id', elternId)
-          .eq('child_id', kindId);
-        if (sicht && sicht.length > 0) {
-          const aus = new Set(sicht.filter((s) => !s.is_visible).map((s) => s.subject));
-          const wichtig = new Set(sicht.filter((s) => s.is_priority).map((s) => s.subject));
-          liste = FAECHER.filter((f) => !aus.has(f.id)).map((f) => ({ fach: f.id, wichtig: wichtig.has(f.id) }));
-        }
+      const sicht = sichtbar.data;
+      if (sicht && sicht.length > 0) {
+        const aus = new Set(sicht.filter((s) => !s.is_visible).map((s) => s.subject));
+        const wichtig = new Set(sicht.filter((s) => s.is_priority).map((s) => s.subject));
+        liste = FAECHER.filter((f) => !aus.has(f.id)).map((f) => ({ fach: f.id, wichtig: wichtig.has(f.id) }));
       }
       liste.sort((a, b) => Number(b.wichtig) - Number(a.wichtig));
       setFaecher(liste);

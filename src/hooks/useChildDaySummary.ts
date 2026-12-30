@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { zusammenfassen } from '@/lib/anfragen';
 
 export interface ChildDaySummary {
   id: string;
@@ -39,10 +40,10 @@ export function useChildDaySummary(userId: string, linkedChildren: { id: string;
               .gte('session_date', todayISO),
             supabase
               .from('screen_time_requests')
-              .select('id')
+              .select('child_id, parent_id, requested_minutes, request_message, status, created_at')
               .eq('child_id', child.id)
-              .eq('parent_id', userId)
-              .eq('status', 'pending'),
+              .order('created_at', { ascending: false })
+              .limit(200),
             supabase
               .from('game_sessions')
               .select('session_date')
@@ -55,7 +56,7 @@ export function useChildDaySummary(userId: string, linkedChildren: { id: string;
           const questionsToday = sessions.reduce((s, r) => s + (r.total_questions || 0), 0);
           const correctToday = sessions.reduce((s, r) => s + (r.correct_answers || 0), 0);
           const minutesEarned = Math.ceil(sessions.reduce((s, r) => s + (r.time_earned || 0), 0) / 60);
-          const pendingRequests = requestsRes.data?.length || 0;
+          const pendingRequests = zusammenfassen(requestsRes.data || [], userId).filter((a) => a.status === 'pending').length;
 
           let streak = 0;
           if (streakRes.data && streakRes.data.length > 0) {

@@ -3233,6 +3233,20 @@ export type Database = {
         Returns: undefined
       }
       code_versuche_erschoepft: { Args: { p_art: string }; Returns: boolean }
+      eltern_des_kindes: {
+        Args: { p_kind: string }
+        Returns: {
+          ich: boolean
+          id: string
+          name: string
+          seit: string
+          trennbar: boolean
+        }[]
+      }
+      elternteil_trennen: {
+        Args: { p_elternteil: string; p_kind: string }
+        Returns: boolean
+      }
       eltern_namen: {
         Args: Record<PropertyKey, never>
         Returns: {
