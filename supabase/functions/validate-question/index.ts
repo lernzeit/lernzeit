@@ -1,4 +1,9 @@
+/**
+ * Prueft eine einzelne Aufgabe samt Loesung. Die App ruft das seit 02/2026 nicht mehr auf; seit 29.12.2026 nur noch fuer
+ * Admins und den Server – vorher konnte jedes Konto hier unbegrenzt KI-Aufrufe ausloesen.
+ */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { callAI } from "../_shared/ai-client.ts";
 import { validateMath } from "../_shared/math-validator.ts";
 import { logMetric } from "../_shared/model-config.ts";
@@ -37,17 +42,26 @@ serve(async (req) => {
     if (!authHeader?.startsWith('Bearer ')) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-    {
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.1');
-      const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '');
-      const { data, error: authErr } = await sb.auth.getUser(authHeader.replace('Bearer ', ''));
-      if (authErr || !data?.user) {
-        return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    const dienst = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const token = authHeader.replace('Bearer ', '');
+    if (!dienst || token !== dienst) {
+      const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', dienst, { auth: { persistSession: false } });
+      const { data } = await sb.auth.getUser(token);
+      const { data: admin } = data?.user
+        ? await sb.from('user_roles').select('role').eq('user_id', data.user.id).eq('role', 'admin').maybeSingle()
+        : { data: null };
+      if (!admin) {
+        return new Response(JSON.stringify({ error: 'Forbidden: admin only' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
     }
 
     const body: ValidationRequest = await req.json();
-    const { question, correctAnswer, userAnswer, explanation, grade, subject, templateId } = body;
+    const text = (v: unknown, n: number) => (v === null || v === undefined ? '' : String(v).slice(0, n));
+    const question = text(body.question, 2000);
+    const correctAnswer = text(body.correctAnswer, 1000);
+    const userAnswer = text(body.userAnswer, 1000) || undefined;
+    const explanation = text(body.explanation, 4000) || undefined;
+    const { grade, subject, templateId } = body;
 
     console.log(`🔍 Validating question for Grade ${grade} ${subject}`);
     console.log(`Question: ${question.substring(0, 100)}...`);

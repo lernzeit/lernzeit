@@ -1,6 +1,8 @@
 // ai-tutor: streaming KI-Tutor (Gemini 3.8 Flash → OpenRouter Fallback)
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { callAI } from "../_shared/ai-client.ts";
+import { KI_GRENZE_TEXT, kiGrenzeErreicht } from "../_shared/ki-grenze.ts";
 import { tutorNachrichten } from "../_shared/tutor-nachrichten.ts";
 
 const corsHeaders = {
@@ -33,16 +35,20 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    {
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.1');
-      const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '');
-      const { data, error: authErr } = await sb.auth.getUser(authHeader.replace('Bearer ', ''));
-      if (authErr || !data?.user) {
-        return new Response(JSON.stringify({ error: 'Nicht autorisiert' }), {
-          status: 401,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
+    const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '');
+    const { data: anmeldung, error: authErr } = await sb.auth.getUser(authHeader.replace('Bearer ', ''));
+    if (authErr || !anmeldung?.user) {
+      return new Response(JSON.stringify({ error: 'Nicht autorisiert' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
+    if (await kiGrenzeErreicht(admin, anmeldung.user.id, 'tutor')) {
+      return new Response(JSON.stringify({ error: KI_GRENZE_TEXT, grenze: true }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const { messages, question, correctAnswer, userAnswer, grade, subject, persona }: TutorRequest = await req.json();

@@ -21,7 +21,9 @@
  */
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { callAI } from "../_shared/ai-client.ts";
+import { kiGrenzeErreicht } from "../_shared/ki-grenze.ts";
 import {
   buildCheckPrompt,
   deterministicAnswerCheck,
@@ -46,7 +48,6 @@ async function recordVerdict(row: Record<string, unknown>): Promise<void> {
     const url = Deno.env.get('SUPABASE_URL');
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!url || !key) return;
-    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.1');
     const sb = createClient(url, key, { auth: { persistSession: false } });
     const { error } = await sb.from('answer_verdicts').insert(row);
     if (error) console.warn('[validate-answer] Urteil nicht protokolliert:', error.message);
@@ -65,28 +66,26 @@ serve(async (req) => {
     if (!authHeader?.startsWith('Bearer ')) {
       return new Response(JSON.stringify({ accepted: false, reason: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-    {
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.1');
-      const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '');
-      const { data, error: authErr } = await sb.auth.getUser(authHeader.replace('Bearer ', ''));
-      if (authErr || !data?.user) {
-        return new Response(JSON.stringify({ accepted: false, reason: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      }
+    const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '');
+    const { data: anmeldung, error: authErr } = await sb.auth.getUser(authHeader.replace('Bearer ', ''));
+    if (authErr || !anmeldung?.user) {
+      return new Response(JSON.stringify({ accepted: false, reason: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    const { question, correctAnswer, userAnswer, grade, subject } = await req.json();
+    const { question, correctAnswer, userAnswer, grade: rohKlasse, subject: rohFach } = await req.json();
+    const questionText = String(question ?? '').trim();
+    const stated = String(correctAnswer ?? '').trim();
+    const given = String(userAnswer ?? '').trim();
+    const grade = typeof rohKlasse === 'number' && rohKlasse >= 1 && rohKlasse <= 13 ? Math.round(rohKlasse) : undefined;
+    const subject = typeof rohFach === 'string' ? rohFach.slice(0, 40) : undefined;
 
-    if (!question || !correctAnswer || !userAnswer ||
-        String(question).length > 2000 || String(correctAnswer).length > 1000 || String(userAnswer).length > 1000) {
+    // Leer geprueft am Text, nicht am Wert: 0 ist eine Antwort
+    if (!questionText || !stated || !given || questionText.length > 2000 || stated.length > 1000 || given.length > 1000) {
       return new Response(JSON.stringify({ accepted: false, reason: 'Missing fields' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-
-    const questionText = String(question);
-    const stated = String(correctAnswer);
-    const given = String(userAnswer);
 
     const respond = (check: AnswerCheck, model: string | null) => {
       console.log(
@@ -141,6 +140,12 @@ serve(async (req) => {
     }
 
     // ── Stufe 2: Modellurteil ───────────────────────────────────────────────
+    const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
+    if (await kiGrenzeErreicht(admin, anmeldung.user.id, 'pruefung')) {
+      return new Response(JSON.stringify({ accepted: false, reason: 'Tagesgrenze', verdict: 'unclear' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
 

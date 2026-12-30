@@ -1,5 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { callAI } from "../_shared/ai-client.ts";
+import { leseErklaerung } from "../_shared/erklaerung.ts";
+import { kiGrenzeErreicht } from "../_shared/ki-grenze.ts";
 import { nachAbgabeGeaendert } from "../_shared/meldungen.ts";
 
 const corsHeaders = {
@@ -27,7 +30,6 @@ async function recordVerdict(row: Record<string, unknown>): Promise<void> {
     const url = Deno.env.get('SUPABASE_URL');
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!url || !key) return;
-    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.1');
     const sb = createClient(url, key, { auth: { persistSession: false } });
     const { error } = await sb.from('answer_verdicts').insert(row);
     if (error) console.warn('[ai-explain] Urteil nicht protokolliert:', error.message);
@@ -50,26 +52,33 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    {
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.1');
-      const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '');
-      const { data, error: authErr } = await sb.auth.getUser(authHeader.replace('Bearer ', ''));
-      if (authErr || !data?.user) {
-        return new Response(JSON.stringify({ error: 'Nicht autorisiert' }), {
-          status: 401,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
+    const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '');
+    const { data: anmeldung, error: authErr } = await sb.auth.getUser(authHeader.replace('Bearer ', ''));
+    if (authErr || !anmeldung?.user) {
+      return new Response(JSON.stringify({ error: 'Nicht autorisiert' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const { question, correctAnswer, userAnswer, grade, subject }: ExplanationRequest = await req.json();
 
-    const clip = (s: unknown, n: number) => (typeof s === 'string' ? s.slice(0, n) : '');
+    // Zahlen mitnehmen: Als Zahl geschickt fiel die Loesung sonst weg, und die KI erklaerte gegen eine leere Antwort
+    const clip = (s: unknown, n: number) => (typeof s === 'string' || typeof s === 'number' ? String(s).slice(0, n) : '');
     const safeQuestion = clip(question, 500);
     const safeCorrect = clip(correctAnswer, 500);
-    const safeUser = userAnswer ? clip(userAnswer, 500) : undefined;
+    const safeUser = clip(userAnswer, 500) || undefined;
     const safeGrade = Number.isFinite(grade) ? Math.min(Math.max(Number(grade), 1), 10) : 1;
     const safeSubject = clip(subject, 50);
+
+    const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
+    if (await kiGrenzeErreicht(admin, anmeldung.user.id, 'erklaerung')) {
+      return new Response(JSON.stringify({
+        success: true,
+        explanation: 'Für heute sind alle Erklärungen verbraucht. Schau dir die richtige Lösung oben an, morgen geht es weiter.',
+        isFallback: true,
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     console.log(`📚 Generating explanation for Grade ${safeGrade} ${safeSubject}`);
 
@@ -109,19 +118,12 @@ serve(async (req) => {
       throw new Error('No explanation generated');
     }
 
-    // Parse structured JSON — model is instructed to return {verdict, verifiedCorrectAnswer, explanation}
-    let parsed: { verdict?: string; verifiedCorrectAnswer?: string; explanation?: string } = {};
-    try {
-      const jsonText = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
-      parsed = JSON.parse(jsonText);
-    } catch (e) {
-      // Fallback: treat entire response as plain explanation
-      parsed = { explanation: raw, verdict: 'unclear' };
-    }
-
-    const explanation = (parsed.explanation || raw).trim();
-    const verdict = geaendert ? 'stated_correct' : parsed.verdict || 'unclear';
-    const verifiedCorrectAnswer = parsed.verifiedCorrectAnswer || safeCorrect;
+    // Erwartet {verdict, verifiedCorrectAnswer, explanation}; Rohtext mit Klammern sieht das Kind nie
+    const gelesen = leseErklaerung(raw);
+    if (!gelesen.text) throw new Error(`Antwort nicht lesbar: ${raw.slice(0, 120)}`);
+    const explanation = gelesen.text;
+    const verdict = geaendert ? 'stated_correct' : gelesen.verdict ?? 'unclear';
+    const verifiedCorrectAnswer = gelesen.loesung || safeCorrect;
 
     console.log(`✅ Explanation generated (${explanation.length} chars, verdict=${verdict})`);
 
@@ -131,7 +133,7 @@ serve(async (req) => {
     // trotzdem als falsch stehen blieb. Der Erklärtext selbst bleibt unberührt.
     const bgVerdict = recordVerdict({
       source: 'ai_explain',
-      decided_by: geaendert ? 'nach_abgabe_geaendert' : parsed.verdict ? 'llm' : 'unparsed',
+      decided_by: geaendert ? 'nach_abgabe_geaendert' : gelesen.verdict ? 'llm' : 'unparsed',
       verdict,
       accepted: verdict === 'user_correct' || verdict === 'both_correct',
       model: model ?? null,

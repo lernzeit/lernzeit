@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { callAI } from "../_shared/ai-client.ts";
 import { fotosPruefen, lernstoffAlsText, lernstoffAuswerten } from "../_shared/lernstoff-fotos.ts";
-import { FAECHER_KLASSEN, fachAusText, fachPasst, heuteInDeutschland, planTage } from "../_shared/lernplan-regeln.ts";
+import { FAECHER_KLASSEN, fachAusText, fachPasst, heuteInDeutschland, planLesen, planTage } from "../_shared/lernplan-regeln.ts";
+import { KI_GRENZE_TEXT, kiGrenzeErreicht } from "../_shared/ki-grenze.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -99,12 +100,13 @@ serve(async (req) => {
 
     // Input validation: cap user-supplied strings to prevent abuse / prompt injection cost
     const clip = (s: unknown, n: number) => (typeof s === 'string' ? s.slice(0, n) : '');
+    // Nur fuer die eigene Tabelle – der Name des Kindes geht nicht an die KI (29.12.2026)
     const safeChildName = clip(childName, 50);
     const safeTopic = clip(topic, 200);
     const safeAdditionalInfo = clip(additionalInfo, 1000);
     const safeSubject = clip(subject, 50);
     const safeGrade = Number.isFinite(grade) ? Math.min(Math.max(Number(grade), 1), 13) : 1;
-    const safeTestDate = typeof testDate === 'string' ? testDate.slice(0, 30) : null;
+    const safeTestDate = typeof testDate === 'string' && testDate ? testDate.slice(0, 10) : null;
 
     // SECURITY: Verify caller is parent of this child
     const { data: rel } = await supabase
@@ -126,6 +128,9 @@ serve(async (req) => {
     // Laenge: so viele Tage wie bis zum Test, hoechstens 5 (Wunsch 04.10.2026).
     const tage = planTage(safeTestDate, heuteInDeutschland());
     if (tage === null) return json({ error: "Das Testdatum liegt in der Vergangenheit." }, 400);
+
+    // Ein Plan mit Fotos ist der teuerste KI-Aufruf der App
+    if (await kiGrenzeErreicht(supabase, userData.user.id, "lernplan")) return json({ error: KI_GRENZE_TEXT }, 429);
 
     // Fach: gewaehlt, sonst aus Fotos, Stichworten oder einer kurzen KI-Einordnung.
     const gewaehlt = safeSubject && safeSubject !== "auto" && FAECHER_KLASSEN[safeSubject] ? safeSubject : null;
@@ -196,7 +201,6 @@ Jedes Element hat diese Struktur:
 
     const userPrompt = `Erstelle einen Lernplan mit ${tage} Tag${tage === 1 ? "" : "en"} für folgende Situation:
 
-Kind: ${safeChildName || "Schüler/in"}
 Klassenstufe: ${safeGrade}
 Fach: ${subjectDE}
 Thema/Prüfung: ${themaFuerPlan}
@@ -227,21 +231,11 @@ Erstelle den Plan als JSON-Array mit genau ${tage} Element${tage === 1 ? "" : "e
     }
 
     const aiData = await aiResponse.json();
-    const rawContent = aiData.choices?.[0]?.message?.content ?? "[]";
-
-    // Parse – strip potential markdown fences
-    let planData;
-    try {
-      const cleaned = rawContent.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
-      planData = JSON.parse(cleaned);
-    } catch {
-      console.error("Failed to parse plan:", rawContent);
+    const rawContent = String(aiData.choices?.[0]?.message?.content ?? "");
+    const planData = planLesen(rawContent, tage, fach);
+    if (!planData) {
+      console.error("Failed to parse plan:", rawContent.slice(0, 500));
       throw new Error("KI-Antwort konnte nicht verarbeitet werden");
-    }
-
-    // Hoechstens so viele Tage wie geplant, Fach einheitlich.
-    if (Array.isArray(planData)) {
-      planData = planData.slice(0, tage).map((t: Record<string, unknown>, i: number) => ({ ...t, day: i + 1, appCategory: fach }));
     }
 
     // Save to DB

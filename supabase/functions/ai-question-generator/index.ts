@@ -17,6 +17,8 @@ import { fehlenAkzente, hatZeichensalat } from '../_shared/franzoesisch.ts';
 import { FRANZOESISCH_REGEL, franzoesischStoff } from '../_shared/franzoesisch-prompt.ts';
 import { cleanHint, hatAuszeichnung, hatCodeReste, indexDerRichtigenOption, parseChoiceOptions } from '../_shared/choice-options.ts';
 import { grundlagenAnteil, grundlagenFrage } from '../_shared/grundlagen-mathe.ts';
+import { hatKontaktdaten, promptZeile } from '../_shared/kontaktdaten.ts';
+import { KI_GRENZE_TEXT, kiGrenzeErreicht } from '../_shared/ki-grenze.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -98,26 +100,6 @@ function getSafeErrorMessage(error: Error): string {
   }
   
   return 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es später erneut.';
-}
-
-/**
- * Bevorzugt Fragen, die die Qualitaetspruefung bestanden haben.
- *
- * Hintergrund: Durchgefallene Fragen werden auf is_active = false gesetzt und
- * dadurch ausgeschlossen. Ungeprueft ist aber nicht gesperrt - eine Frage wird
- * ausgeliefert, bis der Pruefjob sie irgendwann erreicht. Bei rund 1500 noch
- * ungeprueften Fragen und einer Ausschussquote von 16 % waren damit dauerhaft
- * mehrere hundert fehlerhafte Aufgaben im Umlauf. Genau so kam die Aufgabe
- * "Addiere 450 und 230 ..." mit der falschen Musterloesung 158 zu einem Kind.
- *
- * Ungeprueftes wird nicht verworfen, sondern nur nachgeordnet: Solange
- * geprueftes Material vorhanden ist, wird daraus gewaehlt. Sonst wuerde der
- * Pool einbrechen und es gaebe gar keine Fragen mehr.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function preferQualityChecked(pool: any[]): any[] {
-  const checked = pool.filter((q) => q?.quality_status === 'ok');
-  return checked.length > 0 ? checked : pool;
 }
 
 serve(async (req) => {
@@ -262,6 +244,7 @@ serve(async (req) => {
       ? (body.excludeTexts as unknown[])
           .filter((t): t is string => typeof t === 'string')
           .slice(-150)
+          .map((t) => t.slice(0, 600))
       : [];
 
     // Semantic signatures from the client (fall back to computing from texts)
@@ -269,6 +252,7 @@ serve(async (req) => {
       ? (body.excludeSignatures as unknown[])
           .filter((t): t is string => typeof t === 'string')
           .slice(-200)
+          .map((t) => t.slice(0, 600))
       : [];
     const excludeSignatureSet = new Set<string>(
       [...clientSignatures, ...excludeTexts.map(questionSignature)].filter(Boolean)
@@ -276,9 +260,7 @@ serve(async (req) => {
     const forceFresh = body.forceFresh === true;
 
     // Extract optional topicHint for learning plan focus
-    const topicHint: string | undefined = typeof body.topicHint === 'string' && body.topicHint.length > 0
-      ? (body.topicHint as string).slice(0, 200)
-      : undefined;
+    const topicHint: string | undefined = promptZeile(body.topicHint, 200) || undefined;
 
     // Lernplan (04.10./05.10.2026): Rahmen aus Thema, Tages-Schwerpunkten und –
     // bei Fotos – dem ausgelesenen Stoff. Fragen zum Plan duerfen NUR diese
@@ -401,9 +383,11 @@ serve(async (req) => {
           .eq('subject', subject)
           .eq('difficulty', difficulty)
           .eq('category', category)
-          // Von der Qualitaetspruefung aussortierte Fragen bleiben in der
-          // Tabelle, duerfen aber nicht mehr ausgeliefert werden.
+          // Nur Fragen, die die Qualitaetspruefung bestanden haben. Ungepruefte wurden frueher nur nachgeordnet: So kam
+          // „Addiere 450 und 230 …“ mit der Loesung 158 zu einem Kind. Der Pruefjob laeuft alle zwei Stunden, am
+          // 29.12.2026 waren 10 von 9.151 ungeprueft – der Vorrat schrumpft dadurch nicht.
           .eq('is_active', true)
+          .eq('quality_status', 'ok')
           .order('times_served', { ascending: true })
           .limit(60);
 
@@ -422,7 +406,7 @@ serve(async (req) => {
           });
           // Never fall back to excluded rows. A small candidate set is still
           // safer than serving a question the learner has just seen.
-          const pickFrom = preferQualityChecked(candidates);
+          const pickFrom = candidates;
           if (pickFrom.length === 0) {
             console.log('🔁 Cache-first has no non-repeating candidate; generating fresh');
           } else {
@@ -536,7 +520,12 @@ serve(async (req) => {
     // Fragetyp. Vorher sprang bei einem Formatfehler (haeufig bei MC/SORT/MATCH)
     // sofort eine beliebige Cache-Frage des Fachs ein – daher die fachfremden
     // Fragen im Knochen-Plan (05.10.2026).
-    const versuche = planRahmen ? 3 : 1;
+    //
+    // Ueber der Tagesgrenze keine neuen KI-Fragen mehr; ausser beim Lernplan uebernimmt dann der Vorrat.
+    const grenzeErreicht = await kiGrenzeErreicht(
+      createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), nutzerId, 'frage');
+    if (grenzeErreicht) lastError = 'Tagesgrenze erreicht';
+    const versuche = grenzeErreicht ? 0 : planRahmen ? 3 : 1;
     for (let versuch = 0; versuch < versuche && !(question && rawQuestionText); versuch++) {
       const versuchTyp = versuch === 0 ? questionType : versuch === 1 ? 'MULTIPLE_CHOICE' : 'FREETEXT';
       const versuchPrompt = versuch === 0
@@ -669,6 +658,12 @@ serve(async (req) => {
           lastError = 'broken or missing special characters';
           console.warn(`⚠️ Zeichen kaputt oder Akzente fehlen: ${alleTexte.slice(0, 300)}`);
           question = null;
+        } else if (!planRahmen && hatKontaktdaten(alleTexte)) {
+          // Links, Nummern, Kontakt-Dienste gehoeren in keine Aufgabe. Beim Lernplan („Thema Medien“) erlaubt – der
+          // bleibt in der Familie.
+          lastError = 'contact data in question';
+          console.warn(`⚠️ Kontaktdaten oder Link in der Frage, verworfen: ${alleTexte.slice(0, 200)}`);
+          question = null;
         } else if (!isRenderableQuestionPayload(rawType, rawCorrectAnswer, rawOptions, rawQuestionText, rawTask)) {
           lastError = `invalid ${String(rawType).toLowerCase()} payload`;
           console.warn(`⚠️ Unrenderable: ${lastError}`);
@@ -712,7 +707,7 @@ serve(async (req) => {
     // – die passte meist nicht zum Thema. Lieber Fehler, die App versucht es neu.
     if ((!question || !rawQuestionText) && planRahmen) {
       console.warn(`⚠️ Lernplan-Frage nicht erzeugt (${lastError}) – kein Cache-Ersatz`);
-      return new Response(JSON.stringify({ success: false, error: 'Frage zum Lernplan konnte nicht erstellt werden.' }), {
+      return new Response(JSON.stringify({ success: false, error: grenzeErreicht ? KI_GRENZE_TEXT : 'Frage zum Lernplan konnte nicht erstellt werden.' }), {
         status: 503,
         headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, max-age=0' },
       });
@@ -734,6 +729,7 @@ serve(async (req) => {
           .eq('subject', subject)
           .eq('difficulty', difficulty)
           .eq('is_active', true)
+          .eq('quality_status', 'ok')
           .order('times_served', { ascending: true })
           .limit(50);
 
@@ -747,8 +743,8 @@ serve(async (req) => {
         });
 
         if (nonRepeatingCachedQuestions.length > 0) {
-          // Pick a random one from least-served, geprueftes Material zuerst
-          const fallbackPool = preferQualityChecked(nonRepeatingCachedQuestions);
+          // Pick a random one from least-served
+          const fallbackPool = nonRepeatingCachedQuestions;
           const picked = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
           console.log(`✅ Cache fallback: serving cached question ${picked.id}`);
           
@@ -818,11 +814,14 @@ serve(async (req) => {
     console.log(`✅ Generated: ${enhancedQuestion.questionType} - ${enhancedQuestion.questionText?.substring(0, 50)}...`);
 
     // ── Fire-and-forget cache write ─────────────────────────────────────
-    // Save to ai_question_cache asynchronously — user doesn't wait for this
+    // Save to ai_question_cache asynchronously — user doesn't wait for this.
+    // Nie Fragen zu einem Lernplan oder Thema (29.12.2026): `topicHint` kommt frei aus der App und bestimmt den Inhalt.
+    // Bis dahin landeten sie im Vorrat aller Kinder – fachlich am falschen Platz und eine offene Tuer fuer Anweisungen
+    // an die KI. Mit Foto-Stoff ging schon vorher nichts in den Vorrat.
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
-    if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY && enhancedQuestion.questionText && !lernstoff) {
+    if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY && enhancedQuestion.questionText && !topicHint && !lernstoff) {
       const saveToCache = async () => {
         try {
           const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -1129,7 +1128,7 @@ function buildQuestionPrompt(
   // die ältesten der Liste; die KI wiederholte dadurch gerade gestellte Themen).
   let exclusionNote = '';
   if (excludeTexts && excludeTexts.length > 0) {
-    exclusionNote = `\n\nWICHTIG - Vermeide diese bereits gestellten Fragen (auch keine minimalen Varianten, andere Zahlen alleine reichen NICHT):\n${excludeTexts.slice(-8).map(t => `- "${t.substring(0, 60)}"`).join('\n')}\n${planRahmen
+    exclusionNote = `\n\nWICHTIG - Vermeide diese bereits gestellten Fragen (auch keine minimalen Varianten, andere Zahlen alleine reichen NICHT):\n${excludeTexts.slice(-8).map(t => `- "${promptZeile(t, 60)}"`).join('\n')}\n${planRahmen
       ? 'Wähle einen anderen Aspekt, ein anderes Beispiel oder eine andere Frageform – aber IMMER innerhalb der erlaubten Lernplan-Inhalte, nie ein anderes Thema.'
       : 'Wähle ein deutlich anderes Teilthema oder einen anderen Kontext.'}`;
   }

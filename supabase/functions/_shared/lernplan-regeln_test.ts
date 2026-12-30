@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { fachAusText, heuteInDeutschland, planTage } from './lernplan-regeln.ts';
+import { fachAusText, heuteInDeutschland, planLesen, planTage } from './lernplan-regeln.ts';
 
 Deno.test('Plantage: ohne Datum 5, sonst Tage bis zum Test, hoechstens 5', () => {
   const heute = '2026-10-04';
@@ -37,4 +37,24 @@ Deno.test('Fach aus dem Thema: eindeutig und zur Klasse passend', () => {
   assertEquals(fachAusText('Vokabeltest Unit 3', 6), null); // Englisch oder Latein
   assertEquals(fachAusText('Chemie Säuren und Basen', 5), null); // Chemie erst ab Klasse 7
   assertEquals(fachAusText('Mathe und Physik', 8), null); // zwei Fächer
+});
+
+Deno.test('Plan lesen: Liste, Code-Block, Liste im Objekt; Fach und Tage einheitlich', () => {
+  const tag = { day: 7, title: 'Brüche', focus: 'Kürzen', goals: ['a', 3, ''], exercises: ['x'], appCategory: 'german', estimatedMinutes: 25, tip: 'Pause' };
+  const soll = [{ day: 1, title: 'Brüche', focus: 'Kürzen', goals: ['a'], exercises: ['x'], appCategory: 'math', estimatedMinutes: 25, tip: 'Pause' }];
+  assertEquals(planLesen(JSON.stringify([tag]), 5, 'math'), soll);
+  assertEquals(planLesen('```json\n' + JSON.stringify([tag]) + '\n```', 5, 'math'), soll);
+  assertEquals(planLesen(JSON.stringify({ plan: [tag] }), 5, 'math'), soll);
+  assertEquals(planLesen(JSON.stringify([tag, tag, tag]), 2, 'math')?.map((t) => t.day), [1, 2]);
+});
+
+Deno.test('Plan lesen: Unbrauchbares wird nicht gespeichert', () => {
+  for (const roh of ['', 'kein JSON', '{}', '[]', 'null', '{"error":"nein"}', '["Tag 1"]', '[{"goals":["a"]}]']) {
+    assertEquals(planLesen(roh, 5, 'math'), null, roh);
+  }
+});
+
+Deno.test('Plan lesen: fehlende oder unsinnige Angaben ergänzen', () => {
+  const [t] = planLesen('[{"focus":"Verben","estimatedMinutes":"viel"}]', 5, 'german')!;
+  assertEquals([t.title, t.focus, t.goals, t.exercises, t.estimatedMinutes, t.tip], ['Verben', 'Verben', [], [], 20, '']);
 });

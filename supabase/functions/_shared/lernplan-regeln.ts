@@ -72,3 +72,56 @@ export function fachAusText(text: string, klasse: number): string | null {
   const treffer = STICHWORTE.filter(([fach, muster]) => muster.test(text) && fachPasst(fach, klasse)).map(([f]) => f);
   return treffer.length === 1 ? treffer[0] : null;
 }
+
+export interface PlanTag {
+  day: number;
+  title: string;
+  focus: string;
+  goals: string[];
+  exercises: string[];
+  appCategory: string;
+  estimatedMinutes: number;
+  tip: string;
+}
+
+/**
+ * KI-Antwort in Plantage uebersetzen; `null`, wenn kein brauchbarer Plan dabei ist.
+ *
+ * Bis 29.12.2026 wurde gespeichert, was als JSON lesbar war – auch ein Objekt oder eine leere Liste. Die App rechnet mit
+ * einer Liste von Tagen und haette bei so einem Plan nichts angezeigt.
+ */
+export function planLesen(roh: string, tage: number, fach: string): PlanTag[] | null {
+  let j: unknown;
+  try {
+    j = JSON.parse(roh.replace(/```(?:json)?\s*/gi, '').trim());
+  } catch {
+    return null;
+  }
+  // Manche Antworten stecken die Liste in ein Objekt: {"plan": [...]}
+  const liste = Array.isArray(j) ? j : j && typeof j === 'object' ? Object.values(j).find(Array.isArray) : null;
+  if (!Array.isArray(liste)) return null;
+
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const texte = (v: unknown, anzahl: number, max: number) =>
+    Array.isArray(v) ? v.map((x) => text(x, max)).filter(Boolean).slice(0, anzahl) : [];
+
+  const plan = liste
+    .filter((t): t is Record<string, unknown> => !!t && typeof t === 'object' && !Array.isArray(t))
+    .map((t) => ({ title: text(t.title, 120), focus: text(t.focus, 200), t }))
+    .filter(({ title, focus }) => title || focus)
+    .slice(0, tage)
+    .map(({ title, focus, t }, i) => {
+      const minuten = Math.round(Number(t.estimatedMinutes));
+      return {
+        day: i + 1,
+        title: title || focus,
+        focus: focus || title,
+        goals: texte(t.goals, 8, 250),
+        exercises: texte(t.exercises, 10, 400),
+        appCategory: fach,
+        estimatedMinutes: Number.isFinite(minuten) && minuten >= 5 && minuten <= 90 ? minuten : 20,
+        tip: text(t.tip, 400),
+      };
+    });
+  return plan.length > 0 ? plan : null;
+}
