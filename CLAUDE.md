@@ -71,11 +71,28 @@ Supabase-Secrets gelöscht werden.
 
 - Service-Mails (`service-mails`, Cron `service-mails-taeglich` 07:13 UTC): Hilfe beim
   Einrichten, Erinnerung nach einer Woche, Testphase endet (mit/ohne Kind). Nur Service,
-  keine Feedback-Bitten per Mail (BGH VI ZR 225/17) — Gründe fragt die App ab.
+  keine Feedback-Bitten per Mail (BGH VI ZR 225/17) — Gründe fragt die App ab. Einzige Ausnahme: `nachfrage-mails`,
+  siehe „Agenten und Cockpit“.
   Auswahl `service_mail_auswahl()`, Protokoll `service_mail_versand`.
 - Support-Postfach info@lernzeit.app: Funktion `support-postfach` (IMAP/SMTP bei IONOS,
   Secret `IONOS_POSTFACH_PASSWORT`), Regeln in `docs/support/leitfaden.md`, Protokoll
   `support_postfach_protokoll`. Aus der Claude-Umgebung selbst geht kein IMAP (nur HTTPS).
+
+## Agenten und Cockpit (Stand 30.12.2026)
+
+- Geplante Claude-Aufgaben (Produkt, Entwicklung, Social Media, Kommentare, Abwanderung) tauschen sich über Supabase mit dem Cockpit aus; dort
+  entscheidet der Betreiber. Aufträge, Zahlen und Pläne stehen im Repo des Cockpits, nie hier (öffentlich). Karten `agenten_vorschlaege`, Berichte
+  `agenten_laeufe`, Schalter `agenten_schalter`, Beiträge `social_beitraege`, Beobachtungen `social_trends`.
+- `agent_*` = nur Service-Rolle bzw. Datenbankzugang (Agenten), `agenten_*` und `social_*` = Admins, prüfen die Rolle selbst. Geschrieben wird nur über
+  diese Funktionen. Test mit lokalem PostgreSQL 16: `scripts/test-agenten.sh` (Rechte, Abläufe, Grenzen).
+- Freigegebenes sammelt der Branch `claude/naechste-version` (ein Pull Request „Nächste Version“, Entwurf). Nach `main` kommt er nur mit der im Cockpit
+  freigegebenen Monatsausgabe; erst dann werden seine Migrationen angewendet.
+- Beiträge für Facebook und Instagram: `npm run social:beitrag -- <datei>` (Anleitung `werbung/social/README.md`, Regeln `scripts/lib/beitrag-regeln.mjs`,
+  `npm run test:social`). Dateien liegen auf `claude/social-medien-<Jahr>-q<n>` (`scripts/lege-medien-ab.sh`, nie nach `main`), veröffentlicht wird über Buffer.
+- `nachfrage-mails` (Cron `nachfrage-taeglich` 16:41 UTC) fragt Eltern, die stecken geblieben sind, einmal, was gefehlt hat. Das ist Werbung im Sinne des UWG
+  und nur nach § 7 Abs. 3 zulässig: Es bekommen sie nur Konten, die bei der Registrierung `NachfrageHinweis` gesehen haben (Metadatum `nachfrage_hinweis`),
+  nie Kinder, höchstens zehn am Tag, Schalter „Abwanderung“. Wird der Hinweistext geändert, Datum in `NACHFRAGE_HINWEIS` und Datenschutz mitziehen.
+  Auswahl `nachfrage_auswahl()`, Stufen `eltern_stufen()`, Protokoll `nachfrage_versand`.
 
 ## Messung der Website (Stand 04.10.2026)
 

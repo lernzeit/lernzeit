@@ -3,6 +3,7 @@ import { AppLogo } from '@/components/AppLogo';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { AppEmpfehlung } from '@/components/AppEmpfehlung';
+import { NACHFRAGE_HINWEIS, NachfrageHinweis } from '@/components/auth/NachfrageHinweis';
 import { APP_STORE_URL, PLAY_STORE_URL, erkenneGeraet } from '@/lib/appEmpfehlung';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -671,6 +672,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
             // (only real tester codes in `tester_codes` grant founding-family status).
             tester_code: role === 'parent' && manualCode ? manualCode : undefined,
             referral_code: effectiveReferral,
+            nachfrage_hinweis: role === 'parent' ? NACHFRAGE_HINWEIS : undefined,
           },
           emailRedirectTo: `${window.location.origin}/`
         }
@@ -1307,6 +1309,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                           </p>
                         </div>
                       )}
+                      {role === 'parent' && <NachfrageHinweis />}
                     </>
                   )}
                   

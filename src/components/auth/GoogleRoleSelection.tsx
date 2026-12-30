@@ -9,6 +9,7 @@ import { Shield, Heart, GraduationCap, Loader2, Sparkles, Check } from 'lucide-r
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/hooks/use-toast';
 import { validateReferralCode, REFERRAL_CODE_HINT } from '@/utils/referralCode';
+import { NACHFRAGE_HINWEIS, NachfrageHinweis } from '@/components/auth/NachfrageHinweis';
 
 interface GoogleRoleSelectionProps {
   userId: string;
@@ -48,7 +49,7 @@ export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionP
 
       // Also update user metadata so it's consistent
       await supabase.auth.updateUser({
-        data: { role, ...(role === 'child' ? { grade } : {}) },
+        data: { role, ...(role === 'child' ? { grade } : { nachfrage_hinweis: NACHFRAGE_HINWEIS }) },
       });
 
       // Link referral code (parents only): prefer manually entered code, fall back to stored
@@ -225,6 +226,8 @@ export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionP
               })()}
             </div>
           )}
+
+          {role === 'parent' && <NachfrageHinweis />}
 
           <Button
             onClick={handleSubmit}

@@ -27,3 +27,6 @@ dist-ssr
 *.tsbuildinfo
 /videopaket-screenshots/
 /videopaket-screenshots.zip
+
+# Erzeugte Beitraege fuer Facebook und Instagram (liegen auf einem eigenen Medien-Branch)
+werbung/ausgabe/

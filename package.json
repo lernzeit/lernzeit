@@ -36,7 +36,9 @@
     "werbung:erklaervideo": "node scripts/erzeuge-erklaervideo.mjs",
     "werbung:landing": "node scripts/nimm-landing-auf.mjs",
     "werbung:app-bilder": "node scripts/nimm-app-bilder-auf.mjs",
-    "werbung:videopaket": "node scripts/nimm-videopaket-auf.mjs"
+    "werbung:videopaket": "node scripts/nimm-videopaket-auf.mjs",
+    "social:beitrag": "node scripts/erzeuge-beitrag.mjs",
+    "test:social": "node scripts/test-social.mjs"
   },
   "dependencies": {
     "@capacitor-community/apple-sign-in": "^7.1.0",
