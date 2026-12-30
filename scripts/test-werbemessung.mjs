@@ -4,18 +4,17 @@
  *   npm run test:werbemessung
  *
  * Läuft mit Beispieldaten für Supabase (scripts/lib/supabase-attrappe.mjs), ohne Netz zu Google
- * oder Meta: Deren Adressen werden abgefangen und gezählt. lernzeit.app wird auf die lokale
- * Vorschau umgeleitet, weil gemessen nur auf diesem Host wird.
+ * oder Meta: Deren Adressen werden abgefangen und gezählt. Anfragen an lernzeit.app beantwortet die
+ * lokale Vorschau, weil gemessen nur auf diesem Host wird. Umleiten per Hostname geht nicht mehr:
+ * Chromium öffnet .app-Adressen nur noch über HTTPS.
  */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
-const ADRESSE = 'http://lernzeit.app:4173';
+const ADRESSE = 'https://lernzeit.app';
+const VORSCHAU = 'http://127.0.0.1:4173';
 const vorschau = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'ignore' });
-const browser = await chromium.launch({
-  ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
-  args: ['--host-resolver-rules=MAP lernzeit.app 127.0.0.1'],
-});
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 
 let fehler = 0;
 const pruefe = (name, ok, info = '') => { console.log(`${ok ? 'OK  ' : 'FEHL'} ${name}${info ? ` — ${info}` : ''}`); if (!ok) fehler++; };
@@ -54,6 +53,13 @@ async function seite({ tagsAn, pfad, einwilligung = null, session = null, rpcAnt
     if (e) localStorage.setItem('lernzeit_werbe_einwilligung', JSON.stringify(e));
     if (s) localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [einwilligung, session, REF]);
+  await ctx.route(`${ADRESSE}/**`, async (r) => {
+    const u = new URL(r.request().url());
+    // Videos laden in Stücken nach, damit würde „networkidle“ je Seite 15 s dauern
+    if (/\.(mp4|webm)$/.test(u.pathname)) return r.abort();
+    const a = await fetch(VORSCHAU + u.pathname + u.search);
+    return r.fulfill({ status: a.status, contentType: a.headers.get('content-type') ?? undefined, body: Buffer.from(await a.arrayBuffer()) });
+  });
   await ctx.route(/googletagmanager|connect\.facebook\.net|facebook\.com|google-analytics|doubleclick|googleadservices/, (r) => {
     const url = r.request().url();
     anfragen.push(url);
@@ -96,7 +102,7 @@ const ALLES = { v: 2, google: true, meta: true, am: new Date().toISOString() };
 
 try {
   for (let i = 0; ; i++) {
-    try { if ((await fetch('http://127.0.0.1:4173/start')).ok) break; } catch { /* noch nicht */ }
+    try { if ((await fetch(`${VORSCHAU}/start`)).ok) break; } catch { /* noch nicht */ }
     if (i > 30) throw new Error('Die Vorschau startet nicht. Ist die App gebaut (npm run build)?');
     await new Promise((r) => setTimeout(r, 500));
   }

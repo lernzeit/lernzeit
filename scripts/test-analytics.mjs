@@ -64,6 +64,7 @@ globalThis.document = { referrer: '' };
 
 let rolle = 'parent';
 let sitzung = 'user-1';
+let tagsAn = true;
 const geschrieben = [];
 const klickZeilen = [];
 const rpcAufrufe = [];
@@ -71,7 +72,11 @@ globalThis.__sb = {
   auth: { getSession: async () => ({ data: sitzung ? { session: { user: { id: sitzung } } } : null }) },
   rpc: async (name, args) => { rpcAufrufe.push({ name, args }); return { error: null }; },
   from: (tabelle) => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: rolle ? { role: rolle } : null }) }) }),
+    select: () => ({
+      eq: () => ({ maybeSingle: async () => ({ data: rolle ? { role: rolle } : null }) }),
+      // ad_settings: der Notaus der Werbemessung
+      maybeSingle: async () => ({ data: { tags_enabled: tagsAn }, error: null }),
+    }),
     insert: (zeile) => {
       if (tabelle === 'ad_attribution') {
         klickZeilen.push(zeile);
@@ -231,6 +236,17 @@ await warte();
 pruefe(klickZeilen.length === 0, 'Ohne Anzeigenklick wird nichts verbucht');
 
 setWerbeEinwilligung(false);
+
+// Der Schalter wird einmal je Seitenaufruf gelesen, deshalb eine frische Fassung des Moduls
+zuruecksetzen(); speicher.clear();
+tagsAn = false;
+const notaus = await import(`${bundle}?notaus`);
+besuche('?gclid=abc123');
+rolle = 'parent'; sitzung = 'eltern-13';
+notaus.setWerbeEinwilligung(true);
+await notaus.track('sign_up_completed', { role: 'parent' });
+await warte();
+pruefe(klickZeilen.length === 0, 'Notaus zu: auch mit Einwilligung wird nichts verbucht');
 
 await rm(dir, { recursive: true, force: true });
 console.log(fehler === 0 ? '\nAlle Faelle bestanden.' : `\n${fehler} FEHLGESCHLAGEN`);
