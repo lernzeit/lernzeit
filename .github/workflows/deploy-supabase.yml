@@ -157,11 +157,19 @@ jobs:
           api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/functions"
           kopf="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
           curl -fsS -H "$kopf" "$api" | jq -r '.[].slug' > /tmp/live.txt
+          # Was in Supabase Auth als Hook eingetragen ist (z. B. Anmelde-Mails), bleibt. Ohne diese Auskunft: Abbruch.
+          curl -fsS -H "$kopf" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/auth" > /tmp/auth.json
+          jq -r '. as $c | keys[] | select(test("^hook_.+_enabled$")) | select($c[.] == true)
+                 | $c[sub("_enabled$"; "_uri")] // empty' /tmp/auth.json > /tmp/hooks.txt
+          rm /tmp/auth.json
+          echo "Eingeschaltete Auth-Hooks: $(grep -c . /tmp/hooks.txt || true)"
           fehler=0
           while read -r name; do
             [ -n "$name" ] || continue
             if [ -d "supabase/functions/$name" ]; then
               echo "::error::$name steht im Repo und bleibt"; fehler=1
+            elif grep -qE "/$name/?\$" /tmp/hooks.txt; then
+              echo "::error::$name ist als Auth-Hook eingetragen und bleibt"; fehler=1
             elif ! grep -qxF -- "$name" /tmp/live.txt; then
               echo "schon weg: $name"
             elif curl -fsS -X DELETE -H "$kopf" -o /dev/null "$api/$name"; then
