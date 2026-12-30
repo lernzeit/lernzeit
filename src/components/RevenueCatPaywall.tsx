@@ -15,6 +15,7 @@ import {
 } from '@/services/revenueCat';
 import { useAuth } from '@/hooks/useAuth';
 import { usePremium } from '@/hooks/usePremium';
+import { edgeFehlertext } from '@/lib/edgeAntwort';
 import { supabase } from '@/lib/supabase';
 import { track, trackFireAndForget } from '@/lib/analytics';
 
@@ -168,7 +169,7 @@ export function RevenueCatPaywall({ open, onOpenChange, onPurchased }: Props) {
       const { data, error } = await supabase.functions.invoke('create-checkout', {
         body: { price_id: priceId },
       });
-      if (error) throw error;
+      if (error) throw new Error(await edgeFehlertext(error, 'Checkout konnte nicht gestartet werden.'));
       const url: string | undefined = data?.url;
       if (!url) throw new Error('Checkout konnte nicht gestartet werden.');
       // Im Web Weiterleitung im selben Tab (Popup-Blocker), nativ im Systembrowser.

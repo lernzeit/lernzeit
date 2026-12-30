@@ -13,16 +13,17 @@ Deno.serve(async (req) => {
   try {
     const { child_id, new_password } = await req.json();
 
-    if (!child_id || !new_password) {
+    if (typeof child_id !== "string" || typeof new_password !== "string" || !child_id || !new_password) {
       return new Response(
         JSON.stringify({ error: "child_id and new_password are required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    if (new_password.length < 6) {
+    // Mehr als 72 Zeichen kürzt die Verschlüsselung (bcrypt) stillschweigend
+    if (new_password.length < 6 || new_password.length > 72) {
       return new Response(
-        JSON.stringify({ error: "Passwort muss mindestens 6 Zeichen lang sein" }),
+        JSON.stringify({ error: "Passwort muss 6 bis 72 Zeichen lang sein" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -73,6 +74,15 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Kind-Konto nicht gefunden" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Nur Kinderkonten mit Benutzername. Wer sich mit eigener E-Mail registriert hat (ältere Kinder), setzt sein
+    // Passwort selbst zurück – sonst käme ein verknüpfter Erwachsener in ein fremdes E-Mail-Konto bei LernZeit.
+    if (!userData.user.email?.endsWith("@lernzeit.internal")) {
+      return new Response(
+        JSON.stringify({ error: "Dieses Konto hat eine eigene E-Mail-Adresse. Bitte dort „Passwort vergessen?“ nutzen." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 

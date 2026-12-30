@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.208.0/assert/mod.ts';
-import { hatKontaktdaten, promptZeile } from './kontaktdaten.ts';
+import { hatKontaktdaten, ohneLinks, promptZeile } from './kontaktdaten.ts';
 
 Deno.test('Links, Adressen, Nummern und Kontakt-Dienste werden erkannt', () => {
   for (const t of [
@@ -44,4 +44,11 @@ Deno.test('promptZeile: keine Umbrüche, kein Ausbruch aus Anführungszeichen od
   assertEquals(promptZeile('x'.repeat(300), 60).length, 60);
   assertEquals(promptZeile(42, 60), '');
   assertEquals(promptZeile('   \n ', 60), '');
+});
+
+Deno.test('ohneLinks: Inhalt bleibt, nichts ist mehr anklickbar', () => {
+  assertEquals(ohneLinks('Jetzt auf https://boese-seite.com/x?y=1 klicken'), 'Jetzt auf https: //boese-seite. com/x?y=1 klicken');
+  assertEquals(ohneLinks('www.beispiel.de und max@beispiel.de'), 'www. beispiel. de und max@ beispiel. de');
+  assertEquals(ohneLinks('Zum 01.02.2027 für 4,99 €. Danke, z. B. per Mail.'), 'Zum 01.02.2027 für 4,99 €. Danke, z. B. per Mail.');
+  assertEquals(ohneLinks('Anna-Lena Müller'), 'Anna-Lena Müller');
 });

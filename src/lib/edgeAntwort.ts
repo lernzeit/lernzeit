@@ -22,3 +22,10 @@ export async function edgeAntwort<T = Record<string, unknown>>(
   }
   return null;
 }
+
+/** Meldung der Funktion für den Nutzer, sonst der Ersatztext – nie „non-2xx status code“. */
+export async function edgeFehlertext(error: unknown, ersatz: string): Promise<string> {
+  const antwort = await edgeAntwort<{ error?: unknown; message?: unknown }>(null, error);
+  for (const text of [antwort?.message, antwort?.error]) if (typeof text === 'string' && text) return text;
+  return ersatz;
+}

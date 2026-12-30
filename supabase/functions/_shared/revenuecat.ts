@@ -168,10 +168,7 @@ export function aenderungAus(
 
   // CANCELLATION: Verlängerung abgeschaltet (Zugang läuft bis zum Ende) oder
   // Erstattung (cancel_reason CUSTOMER_SUPPORT; dann ist der Ablauf jetzt).
-  // EXPIRATION: vorbei. In beiden Fällen gilt das Ende; das Herabstufen
-  // übernimmt check-subscription, sobald es erreicht ist.
-  return {
-    art: 'setzen',
-    felder: { ...basis, cancel_at: e.type === 'CANCELLATION' ? ende : null },
-  };
+  // EXPIRATION: vorbei. In beiden Fällen gilt das Ende genau – cancel_at sagt
+  // check-subscription, dass keine Verlängerung mehr kommt (premium-stand.ts).
+  return { art: 'setzen', felder: { ...basis, cancel_at: ende } };
 }

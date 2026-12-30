@@ -1,6 +1,9 @@
 // Sends OneSignal push notifications based on database trigger events
 // or scheduled cron jobs. Uses ONESIGNAL_APP_ID + ONESIGNAL_REST_API_KEY.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { alleZeilen, inGruppen, jeStueck } from "../_shared/abfragen.ts";
+import { anfrageMail, mitteilungAngekommen } from "../_shared/anfrage-mail.ts";
+import { nameFuerMail } from "../_shared/mail-text.ts";
 import { neuerSchluessel, sha256hex } from "../_shared/mitteilung-schluessel.ts";
 
 const corsHeaders = {
@@ -116,6 +119,13 @@ function toGermanSubject(subject: unknown): string {
   return map[key] || (subject ? String(subject) : "");
 }
 
+/** Nur Konten mit angemeldetem Gerät – für alle anderen gibt es nichts zu senden. */
+async function mitGeraet(ids: string[]): Promise<string[]> {
+  const tokens = await jeStueck<{ user_id: string }>(ids, (teil) =>
+    supabase.from("push_tokens").select("user_id").in("user_id", teil));
+  return [...new Set(tokens.map((t) => t.user_id))];
+}
+
 async function getChildName(childId: string): Promise<string> {
   const { data } = await supabase
     .from("profiles")
@@ -156,6 +166,45 @@ async function knopfDaten(
   return { schluessel, antwort_url: `${SUPABASE_URL}/functions/v1/mitteilung-antwort` };
 }
 
+/** Bildschirmzeit-Anfrage per E-Mail, wenn kein Gerät des Elternteils erreichbar ist. */
+async function anfragePerMail(body: Record<string, unknown>) {
+  const parentId = body.parent_id as string;
+  const { data: heute } = await supabase
+    .from("screen_time_requests")
+    .select("id, request_message")
+    .eq("child_id", body.child_id as string)
+    .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+  if ((heute ?? []).length > 5) return { mail: false, reason: "hoechstens_5_am_tag" };
+  const { data: eltern } = await supabase.auth.admin.getUserById(parentId);
+  const adresse = eltern?.user?.email;
+  if (!adresse) return { mail: false, reason: "keine_adresse" };
+
+  const { betreff, html } = anfrageMail({
+    kindName: nameFuerMail(await getChildName(body.child_id as string)),
+    minuten: Number(body.requested_minutes) || 0,
+    mitNachricht: Boolean((heute ?? []).find((a) => a.id === body.request_id)?.request_message),
+    anfrageId: String(body.request_id),
+  });
+  const res = await fetch("https://api.onesignal.com/notifications", {
+    method: "POST",
+    headers: { Authorization: `Key ${ONESIGNAL_REST_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      app_id: ONESIGNAL_APP_ID,
+      target_channel: "email",
+      include_email_tokens: [adresse],
+      email_subject: betreff,
+      email_body: html,
+      email_from_name: "LernZeit",
+      email_from_address: "hallo@post.lernzeit.app",
+      email_reply_to_address: "info@lernzeit.app",
+    }),
+  });
+  // Antwort nur verwerfen: Sie kann die Adresse enthalten und gehört nicht ins Protokoll
+  await res.body?.cancel();
+  console.log(`📧 Anfrage per Mail an Elternteil ${parentId}: ${res.status}`);
+  return { mail: res.ok };
+}
+
 async function handleEvent(event: string, body: Record<string, unknown>) {
   switch (event) {
     case "screen_time_request_new": {
@@ -172,13 +221,14 @@ async function handleEvent(event: string, body: Record<string, unknown>) {
       const knopf = await knopfDaten(
         body.parent_id as string, body.child_id as string, "anfrage", body.request_id as string, 24,
       );
-      return sendOneSignalPush({
+      const mitteilung = await sendOneSignalPush({
         userIds: [body.parent_id as string],
         title: v.title,
         message: v.message,
         data: { type: "screen_time_request_new", request_id: body.request_id, ...(knopf ?? {}) },
         iosCategory: knopf ? "LZ_ANFRAGE" : undefined,
-      });
+      }).catch((e) => ({ error: String(e) }));
+      return mitteilungAngekommen(mitteilung) ? mitteilung : { mitteilung, ...(await anfragePerMail(body)) };
     }
     case "geraet_freigabe_neu": {
       // Kinder-Handy möchte an der Handysperre etwas ändern (ParentGate.tsx).
@@ -472,27 +522,19 @@ function getBerlinHour(): number {
 async function sendDailyParentSummaries(berlinHour: number, force = false) {
   const today = new Date().toISOString().slice(0, 10);
 
-  // Find parents whose preferred hour matches now
-  const { data: matchingParents } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("role", "parent")
-    .eq("daily_summary_hour", berlinHour);
+  // Eltern mit passender Uhrzeit und Gerät
+  const eltern = await alleZeilen<{ id: string }>((von, bis) => {
+    let query = supabase.from("profiles").select("id").eq("role", "parent");
+    if (!force) query = query.eq("daily_summary_hour", berlinHour);
+    return query.order("id").range(von, bis);
+  });
+  const elternIds = await mitGeraet(eltern.map((p) => p.id));
+  if (!elternIds.length) return { skipped: true, reason: "no_parents_at_this_hour", berlinHour };
 
-  const parentIds = new Set((matchingParents ?? []).map((p) => p.id));
-  if (!force && parentIds.size === 0) {
-    return { skipped: true, reason: "no_parents_at_this_hour", berlinHour };
-  }
+  const relations = await jeStueck<{ parent_id: string; child_id: string }>(elternIds, (teil) =>
+    supabase.from("parent_child_relationships").select("parent_id, child_id").in("parent_id", teil));
 
-  const { data: relations } = await supabase
-    .from("parent_child_relationships")
-    .select("parent_id, child_id");
-
-  const results: unknown[] = [];
-  for (const rel of relations ?? []) {
-    if (!rel.parent_id || !rel.child_id) continue;
-    if (!force && !parentIds.has(rel.parent_id)) continue;
-
+  const results = await inGruppen(relations, 5, async (rel) => {
     // Gespielte Runden stehen seit 08/2025 in game_sessions. learning_sessions
     // bleibt fuer die Altdaten in der Abfrage, wird aber nicht mehr beschrieben.
     const [legacyRes, gameRes] = await Promise.all([
@@ -526,7 +568,7 @@ async function sendDailyParentSummaries(berlinHour: number, force = false) {
     );
     const timeEarned = Math.round(earnedSeconds / 60);
 
-    if (totalQuestions === 0) continue;
+    if (totalQuestions === 0) return null;
 
     const childName = await getChildName(rel.child_id);
     const accuracy = Math.round((correctAnswers / totalQuestions) * 100);
@@ -540,17 +582,15 @@ async function sendDailyParentSummaries(berlinHour: number, force = false) {
     ];
     const v = pickVariant(summaryVariants, `${rel.child_id}-${today}`);
 
-    results.push(
-      await sendOneSignalPush({
-        userIds: [rel.parent_id],
-        title: v.title,
-        message: v.message,
-        data: { type: "parent_daily_summary", child_id: rel.child_id },
-        respectDailyToggle: true,
-      }).catch((e) => ({ error: String(e) })),
-    );
-  }
-  return { sent: results.length };
+    return sendOneSignalPush({
+      userIds: [rel.parent_id],
+      title: v.title,
+      message: v.message,
+      data: { type: "parent_daily_summary", child_id: rel.child_id },
+      respectDailyToggle: true,
+    }).catch((e) => ({ error: String(e) }));
+  });
+  return { sent: results.filter(Boolean).length };
 }
 
 // Deterministic hash to pick a consistent message per child per day
@@ -681,16 +721,17 @@ const STREAK_START_NACH_STIL: Record<LerntageStil, typeof STREAK_START_REMINDERS
 async function sendChildLearningReminders(berlinHour: number, force = false) {
   const today = new Date().toISOString().slice(0, 10);
 
-  // All children whose preferred reminder hour matches now
-  let query = supabase
-    .from("profiles")
-    .select("id, name, learning_reminder_hour, app_stand, klecksi, grade")
-    .eq("role", "child");
-  if (!force) query = query.eq("learning_reminder_hour", berlinHour);
-  const { data: children } = await query;
+  // Kinder mit passender Uhrzeit und Gerät. Einige gleichzeitig: Nacheinander dauerte es am 29.12.2026 schon 24 Sekunden,
+  // und nach 150 Sekunden bricht Supabase die Funktion ab.
+  type Kind = { id: string; app_stand: number | null; klecksi: string | null; grade: number | null };
+  const alle = await alleZeilen<Kind>((von, bis) => {
+    let query = supabase.from("profiles").select("id, app_stand, klecksi, grade").eq("role", "child");
+    if (!force) query = query.eq("learning_reminder_hour", berlinHour);
+    return query.order("id").range(von, bis);
+  });
+  const erreichbar = new Set(await mitGeraet(alle.map((k) => k.id)));
 
-  const results: unknown[] = [];
-  for (const child of children ?? []) {
+  const results = await inGruppen(alle.filter((k) => erreichbar.has(k.id)), 5, async (child) => {
     // Check both learning_sessions AND game_sessions for today
     const [lsRes, gsRes] = await Promise.all([
       supabase
@@ -705,7 +746,7 @@ async function sendChildLearningReminders(berlinHour: number, force = false) {
         .gte("session_date", `${today}T00:00:00.000Z`),
     ]);
 
-    if ((lsRes.count ?? 0) > 0 || (gsRes.count ?? 0) > 0) continue; // already learned/played today
+    if ((lsRes.count ?? 0) > 0 || (gsRes.count ?? 0) > 0) return null; // already learned/played today
 
     const streakInfo = await computeStreakInfo(child.id);
     const streak = streakInfo.streak;
@@ -753,32 +794,30 @@ async function sendChildLearningReminders(berlinHour: number, force = false) {
 
     // Hard dedupe: dim/frozen pushes are sent at most once per calendar day,
     // regardless of how often this function is invoked.
-    if (isStreakPush && streakInfo.lastPushSentDate === today) continue;
+    if (isStreakPush && streakInfo.lastPushSentDate === today) return null;
 
-    results.push(
-      await sendOneSignalPush({
-        userIds: [child.id],
-        title,
-        message,
-        data: { type, streak, inactiveDays: streakInfo.inactiveDays },
-        respectDailyToggle: true,
-      }).then(async (result) => {
-        if (isStreakPush) {
-          // Only stamp the dedupe date + status; do NOT clobber streak_value or
-          // last_activity_date that the client maintains as source of truth.
-          await supabase.from("user_streak_states").upsert({
-            user_id: child.id,
-            streak_value: streak,
-            status: type === "streak_dim" ? "dim" : "frozen",
-            last_activity_date: streakInfo.lastActivityDate,
-            last_push_sent_date: today,
-          }, { onConflict: "user_id" });
-        }
-        return result;
-      }).catch((e) => ({ error: String(e) })),
-    );
-  }
-  return { sent: results.length };
+    return sendOneSignalPush({
+      userIds: [child.id],
+      title,
+      message,
+      data: { type, streak, inactiveDays: streakInfo.inactiveDays },
+      respectDailyToggle: true,
+    }).then(async (result) => {
+      if (isStreakPush) {
+        // Only stamp the dedupe date + status; do NOT clobber streak_value or
+        // last_activity_date that the client maintains as source of truth.
+        await supabase.from("user_streak_states").upsert({
+          user_id: child.id,
+          streak_value: streak,
+          status: type === "streak_dim" ? "dim" : "frozen",
+          last_activity_date: streakInfo.lastActivityDate,
+          last_push_sent_date: today,
+        }, { onConflict: "user_id" });
+      }
+      return result;
+    }).catch((e) => ({ error: String(e) }));
+  });
+  return { sent: results.filter(Boolean).length };
 }
 
 async function computeStreakInfo(userId: string): Promise<{ streak: number; inactiveDays: number; lastActivityDate: string | null; lastPushSentDate: string | null }> {
@@ -807,34 +846,6 @@ async function computeStreakInfo(userId: string): Promise<{ streak: number; inac
     } else break;
   }
   return { streak: Math.max(streak, Number(state.data?.streak_value) || 0), inactiveDays, lastActivityDate, lastPushSentDate: state.data?.last_push_sent_date ?? null };
-}
-
-async function computeStreak(userId: string): Promise<number> {
-  const [ls, gs] = await Promise.all([
-    supabase.from("learning_sessions").select("session_date").eq("user_id", userId).order("session_date", { ascending: false }).limit(200),
-    supabase.from("game_sessions").select("session_date").eq("user_id", userId).order("session_date", { ascending: false }).limit(200),
-  ]);
-  const dates = new Set<string>();
-  for (const row of [...(ls.data ?? []), ...(gs.data ?? [])]) {
-    if (row.session_date) dates.add(new Date(row.session_date).toISOString().slice(0, 10));
-  }
-  if (!dates.size) return 0;
-  const sorted = Array.from(dates).sort((a, b) => b.localeCompare(a));
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  if (sorted[0] !== today && sorted[0] !== yesterday) return 0;
-  let streak = 0;
-  let cursor = new Date(sorted[0]);
-  for (const d of sorted) {
-    const expected = cursor.toISOString().slice(0, 10);
-    if (d === expected) {
-      streak++;
-      cursor = new Date(cursor.getTime() - 86400000);
-    } else {
-      break;
-    }
-  }
-  return streak;
 }
 
 const REFERRAL_VARIANTS = [

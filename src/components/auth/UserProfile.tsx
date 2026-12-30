@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { edgeFehlertext } from '@/lib/edgeAntwort';
 import { supabase } from '@/lib/supabase';
 import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { isSessionRejected } from '@/hooks/useAuth';
@@ -113,10 +114,10 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
       const { data, error } = await supabase.functions.invoke('create-checkout', {
         body: { price_id: STRIPE_MONTHLY_PRICE_ID },
       });
-      if (error) throw error;
+      if (error) throw new Error(await edgeFehlertext(error, 'Checkout konnte nicht geöffnet werden.'));
       if (data?.url) openStripeUrl(data.url);
-    } catch {
-      toast({ title: 'Fehler', description: 'Checkout konnte nicht geöffnet werden.', variant: 'destructive' });
+    } catch (err) {
+      toast({ title: 'Fehler', description: err instanceof Error ? err.message : 'Checkout konnte nicht geöffnet werden.', variant: 'destructive' });
     }
   };
 

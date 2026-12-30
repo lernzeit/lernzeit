@@ -85,12 +85,62 @@ export function aboZeiten(abo: StripeAboAusschnitt): AboZeiten {
   };
 }
 
+/** Zugang geben `active` und `trialing`. */
+const MIT_ZUGANG = ['active', 'trialing'];
+
 /**
- * Das Abo, das Zugang gibt: `active` vor `trialing`, sonst keins.
+ * Das Abo, das Zugang gibt: `active` vor `trialing`, sonst keins. Mit `status` die gewünschten in dieser Reihenfolge.
  * Eine Liste statt zweier Abfragen je Status — spart einen Stripe-Aufruf.
  */
-export function zugangsAbo<T extends { status: string }>(abos: T[]): T | null {
-  return abos.find((a) => a.status === 'active')
-    ?? abos.find((a) => a.status === 'trialing')
-    ?? null;
+export function zugangsAbo<T extends { status: string }>(abos: T[], status: string[] = MIT_ZUGANG): T | null {
+  for (const s of status) {
+    const abo = abos.find((a) => a.status === s);
+    if (abo) return abo;
+  }
+  return null;
+}
+
+/** Läuft das Abo und verlängert es sich? Gekündigte laufen nur noch aus. */
+export const verlaengertSich = (abo: Pick<StripeAboAusschnitt, 'cancel_at' | 'cancel_at_period_end'>): boolean =>
+  !abo.cancel_at && !abo.cancel_at_period_end;
+
+/** Das Wenige von Stripe, das `kundeMitAbo` braucht (im Test ein Nachbau). */
+interface StripeLesen<A> {
+  customers: { list(p: { email: string; limit: number }): PromiseLike<{ data: Array<{ id: string }> }> };
+  subscriptions: { list(p: { customer: string; status: 'all'; limit: number }): PromiseLike<{ data: A[] }> };
+}
+
+/**
+ * Stripe-Kunde und laufendes Abo eines Elternteils (30.12.2026).
+ *
+ * Zuerst der Kunde aus unserer Tabelle, dann alle mit der E-Mail des Kontos. Nur über die E-Mail ging es schief,
+ * sobald sie bei Stripe oder LernZeit geändert war (Abo „weg“, Zahlung lief weiter) oder zwei Kunden mit derselben
+ * E-Mail existierten: Geprüft wurde nur der erste.
+ */
+export async function kundeMitAbo<A extends { status: string }>(
+  stripe: StripeLesen<A>,
+  wer: { kunde?: string | null; email?: string | null },
+  status?: string[],
+): Promise<{ kunde: string | null; abo: A | null }> {
+  const aboVon = async (customer: string): Promise<A | null> => {
+    try {
+      return zugangsAbo((await stripe.subscriptions.list({ customer, status: 'all', limit: 10 })).data, status);
+    } catch (e) {
+      // Gemerkter Kunde existiert bei Stripe nicht (mehr)
+      if ((e as { code?: string } | null)?.code === 'resource_missing') return null;
+      throw e;
+    }
+  };
+
+  if (wer.kunde) {
+    const abo = await aboVon(wer.kunde);
+    if (abo) return { kunde: wer.kunde, abo };
+  }
+  const gefunden = wer.email ? (await stripe.customers.list({ email: wer.email, limit: 5 })).data.map((k) => k.id) : [];
+  for (const kunde of gefunden) {
+    if (kunde === wer.kunde) continue;
+    const abo = await aboVon(kunde);
+    if (abo) return { kunde, abo };
+  }
+  return { kunde: gefunden[0] ?? wer.kunde ?? null, abo: null };
 }

@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { aboZeiten, zugangsAbo } from './stripe-abo.ts';
+import { aboZeiten, kundeMitAbo, verlaengertSich, zugangsAbo } from './stripe-abo.ts';
 
 const T0 = 1790000000; // 2026-09-21T13:33:20Z
 const MONAT = 30 * 24 * 3600;
@@ -118,4 +118,54 @@ Deno.test('Kauftag bleibt bei gekuendigtem, noch laufendem Abo erhalten', () => 
   });
   assertEquals(z.bezahltSeit, iso(T0));
   assertEquals(z.kuendigungZum, iso(T0 + MONAT));
+});
+
+/** Nachbau von Stripe: Kunden je E-Mail, Abos je Kunde, zählt die Aufrufe. */
+const stripeNachbau = (kunden: Record<string, string[]>, abos: Record<string, string[]>) => {
+  const aufrufe: string[] = [];
+  return {
+    aufrufe,
+    customers: { list: ({ email }: { email: string }) => (aufrufe.push(email), Promise.resolve({ data: (kunden[email] ?? []).map((id) => ({ id })) })) },
+    subscriptions: {
+      list: ({ customer }: { customer: string }) => {
+        aufrufe.push(customer);
+        if (customer === 'cus_weg') return Promise.reject({ code: 'resource_missing' });
+        if (customer === 'cus_stoerung') return Promise.reject(new Error('Stripe nicht erreichbar'));
+        return Promise.resolve({ data: (abos[customer] ?? []).map((status) => ({ status, kunde: customer })) });
+      },
+    },
+  };
+};
+
+Deno.test('kundeMitAbo: gemerkter Kunde zuerst, auch wenn die E-Mail bei Stripe geändert wurde', async () => {
+  const s = stripeNachbau({}, { cus_1: ['active'] });
+  assertEquals(await kundeMitAbo(s, { kunde: 'cus_1', email: 'a@b.de' }), { kunde: 'cus_1', abo: { status: 'active', kunde: 'cus_1' } });
+  assertEquals(s.aufrufe, ['cus_1']);
+});
+
+Deno.test('kundeMitAbo: findet das Abo beim zweiten Kunden mit derselben E-Mail', async () => {
+  const s = stripeNachbau({ 'a@b.de': ['cus_1', 'cus_2'] }, { cus_1: ['canceled'], cus_2: ['trialing'] });
+  assertEquals((await kundeMitAbo(s, { email: 'a@b.de' })).kunde, 'cus_2');
+});
+
+Deno.test('kundeMitAbo: ohne Abo der Kunde, ohne Kunde null', async () => {
+  const s = stripeNachbau({ 'a@b.de': ['cus_1'] }, { cus_1: ['past_due'] });
+  assertEquals(await kundeMitAbo(s, { email: 'a@b.de' }), { kunde: 'cus_1', abo: null });
+  assertEquals((await kundeMitAbo(s, { email: 'a@b.de' }, ['active', 'past_due'])).abo?.status, 'past_due');
+  assertEquals(await kundeMitAbo(s, { email: 'neu@b.de' }), { kunde: null, abo: null });
+  assertEquals(await kundeMitAbo(s, {}), { kunde: null, abo: null });
+});
+
+Deno.test('kundeMitAbo: gelöschter Kunde zählt nicht, eine Störung wird gemeldet', async () => {
+  const s = stripeNachbau({ 'a@b.de': ['cus_2'] }, { cus_2: ['active'] });
+  assertEquals((await kundeMitAbo(s, { kunde: 'cus_weg', email: 'a@b.de' })).kunde, 'cus_2');
+  let fehler = '';
+  await kundeMitAbo(s, { kunde: 'cus_stoerung', email: 'a@b.de' }).catch((e) => { fehler = e.message; });
+  assertEquals(fehler, 'Stripe nicht erreichbar');
+});
+
+Deno.test('verlaengertSich: gekündigte Abos nicht', () => {
+  assertEquals(verlaengertSich({}), true);
+  assertEquals(verlaengertSich({ cancel_at_period_end: true }), false);
+  assertEquals(verlaengertSich({ cancel_at: T0 }), false);
 });

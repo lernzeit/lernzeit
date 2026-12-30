@@ -13,12 +13,17 @@
 // `firma` ist ein unsichtbares Feld gegen Formular-Roboter und muss leer sein.
 // Secrets: IONOS_POSTFACH_PASSWORT (Absender info@lernzeit.app).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { ohneLinks } from "../_shared/kontaktdaten.ts";
 import { esc, POSTFACH, postfachSenden } from "../_shared/postfach-senden.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const HOECHSTENS_JE_ADRESSE = 3; // in 24 Stunden
-const HOECHSTENS_INSGESAMT = 100; // in 24 Stunden
+// In 24 Stunden. Jeder kann hier fremde Adressen eintippen: Darüber hinaus geht keine Mail mehr raus. Die Erklärung
+// selbst speichern wir trotzdem – sonst könnte jemand mit 100 Anfragen allen anderen das Kündigen versperren.
+const MAILS_JE_ADRESSE = 3;
+const MAILS_INSGESAMT = 100;
+const ERKLAERUNGEN_JE_ADRESSE = 20;
+const ERKLAERUNGEN_INSGESAMT = 2000;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
@@ -84,10 +89,10 @@ function nachricht(e: Erklaerung, eingang: Date, id: string) {
   const zeilen: [string, string][] = [
     ["Erklärung", e.erklaerung === "kuendigung" ? `${e.kuendigungsart === "ausserordentlich" ? "Außerordentliche" : "Ordentliche"} Kündigung` : "Widerruf des Vertrags"],
     ["Vertrag", VERTRAEGE[e.vertrag]],
-    ["Name", e.name],
+    ["Name", ohneLinks(e.name)],
     ["E-Mail-Adresse", e.email],
     ["Beenden", zeitpunktText(e)],
-    ...(e.grund ? [["Grund / Hinweis", e.grund] as [string, string]] : []),
+    ...(e.grund ? [["Grund / Hinweis", ohneLinks(e.grund)] as [string, string]] : []),
     ["Eingegangen am", `${wann} Uhr (deutsche Zeit)`],
     ["Vorgangsnummer", id.slice(0, 8).toUpperCase()],
   ];
@@ -100,7 +105,7 @@ function nachricht(e: Erklaerung, eingang: Date, id: string) {
       ? "Wir bearbeiten deine Kündigung und schreiben dir, zu welchem Datum dein Abo endet. Premium bleibt bis dahin nutzbar; dein kostenloses Konto bleibt bestehen."
       : "Wir erstatten dir alle Zahlungen für diesen Vertrag spätestens binnen 14 Tagen über dasselbe Zahlungsmittel und melden uns, sobald das erledigt ist. Dein kostenloses Konto bleibt bestehen.";
   const text = [
-    `Hallo ${e.name},`,
+    `Hallo ${ohneLinks(e.name)},`,
     "",
     einleitung,
     "",
@@ -118,7 +123,7 @@ function nachricht(e: Erklaerung, eingang: Date, id: string) {
     "Amtsgericht Jena, HRB 524759 · info@lernzeit.app · https://lernzeit.app",
   ].join("\n");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2937;">
-<p style="margin:0 0 14px;">Hallo ${esc(e.name)},</p>
+<p style="margin:0 0 14px;">Hallo ${esc(ohneLinks(e.name))},</p>
 <p style="margin:0 0 14px;">${esc(einleitung)}</p>
 <table style="border-collapse:collapse;margin:0 0 16px;font-size:14px;">${zeilen
     .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#6b7280;vertical-align:top;">${esc(k)}</td><td style="padding:4px 0;color:#1a2b6d;font-weight:bold;">${esc(v).replace(/\n/g, "<br>")}</td></tr>`)
@@ -156,9 +161,10 @@ Deno.serve(async (req) => {
     supabase.from("vertragserklaerungen").select("id", { count: "exact", head: true }).eq("email", e.email).gte("eingegangen_am", seit),
     supabase.from("vertragserklaerungen").select("id", { count: "exact", head: true }).gte("eingegangen_am", seit),
   ]);
-  if ((jeAdresse ?? 0) >= HOECHSTENS_JE_ADRESSE || (insgesamt ?? 0) >= HOECHSTENS_INSGESAMT) {
+  if ((jeAdresse ?? 0) >= ERKLAERUNGEN_JE_ADRESSE || (insgesamt ?? 0) >= ERKLAERUNGEN_INSGESAMT) {
     return json({ error: `Zu viele Erklärungen in kurzer Zeit. Bitte schreib uns an ${POSTFACH}.` }, 429);
   }
+  const mailErlaubt = (jeAdresse ?? 0) < MAILS_JE_ADRESSE && (insgesamt ?? 0) < MAILS_INSGESAMT;
 
   // Angemeldet? Dann die Nutzer-ID mit ablegen (hilft beim Zuordnen, Pflicht ist es nicht).
   let nutzerId: string | null = null;
@@ -194,13 +200,15 @@ Deno.serve(async (req) => {
   let gesendet = false;
   let fehler: string | null = null;
   try {
+    if (!mailErlaubt) throw new Error("Grenze für automatische Mails erreicht, bitte von Hand bestätigen");
     await senden(e.email, m.betreff, m.text, m.html);
     gesendet = true;
   } catch (err) {
     fehler = String(err).slice(0, 300);
     console.error("Bestaetigung nicht gesendet", fehler);
   }
-  try {
+  // Eigene Kopie auch über der Grenze je Adresse, damit niemand etwas übersieht
+  if ((insgesamt ?? 0) < MAILS_INSGESAMT) try {
     await senden(POSTFACH, `[${e.erklaerung === "kuendigung" ? "Kündigung" : "Widerruf"}] ${VERTRAEGE[e.vertrag]} – ${e.email}`,
       `${m.text}\n\nBestätigung an den Kunden: ${gesendet ? "gesendet" : `FEHLGESCHLAGEN (${fehler})`}\nNutzer-ID: ${nutzerId ?? "nicht angemeldet"}`,
       m.html, e.email);

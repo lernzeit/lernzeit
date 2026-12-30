@@ -52,7 +52,7 @@ Deno.test('Ablauf ohne Geschenk: Ende = Ablauf, Herabstufen macht check-subscrip
   if (a.art !== 'setzen') throw new Error(a.grund);
   assertEquals(a.felder.trial_end, new Date(JAHR_SPAETER).toISOString());
   assertEquals(a.felder.status, undefined);
-  assertEquals(a.felder.cancel_at, null);
+  assertEquals(a.felder.cancel_at, a.felder.trial_end); // keine Frist mehr für eine Verlängerung
 });
 
 Deno.test('Kauftag wird nie überschrieben, Store-Testphase ist kein Kauf', () => {

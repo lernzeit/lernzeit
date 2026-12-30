@@ -17,6 +17,8 @@ export interface SubscriptionState {
    */
   cancelAt: string | null;
   trialEnd: string | null;
+  /** 'APP_STORE' oder 'PLAY_STORE', wenn dort gekauft wurde: Verwalten und kündigen geht nur dort. */
+  store: string | null;
   loading: boolean;
   error: Error | null;
 }
@@ -31,6 +33,7 @@ const LEER: SubscriptionState = {
   currentPeriodEnd: null,
   cancelAt: null,
   trialEnd: null,
+  store: null,
   loading: true,
   error: null,
 };
@@ -227,6 +230,7 @@ async function lade(userId: string): Promise<{ state: SubscriptionState; gueltig
       currentPeriodEnd: subscriptionEnd,
       cancelAt,
       trialEnd,
+      store: data?.store || null,
       loading: false,
       error: null,
     } };
@@ -251,8 +255,11 @@ async function lade(userId: string): Promise<{ state: SubscriptionState; gueltig
 
       if (sub) {
         const plan = (sub.plan as 'free' | 'premium') || 'free';
-        const isPremium = plan === 'premium' && (sub.status === 'active' || sub.status === 'trialing');
-        
+        // Wie ich_habe_premium() in der Datenbank: Eine abgelaufene Testphase ist kein Premium, auch wenn die
+        // Funktion gerade nicht antwortet (bis 30.12.2026 zählte hier nur der Status).
+        const testphaseLaeuft = sub.status === 'trialing' && new Date(sub.trial_end ?? 0) > new Date();
+        const isPremium = plan === 'premium' && (sub.status === 'active' || testphaseLaeuft);
+
         // Calculate trial days from local DB
         let fallbackTrialDaysLeft: number | null = null;
         let fallbackTrialJustExpired = false;
@@ -268,7 +275,7 @@ async function lade(userId: string): Promise<{ state: SubscriptionState; gueltig
         
         return { gueltig: true, state: {
           isPremium,
-          isTrialing: sub.status === 'trialing',
+          isTrialing: testphaseLaeuft,
           trialJustExpired: !isPremium && fallbackTrialJustExpired,
           trialDaysLeft: fallbackTrialDaysLeft,
           plan,
@@ -276,6 +283,7 @@ async function lade(userId: string): Promise<{ state: SubscriptionState; gueltig
           currentPeriodEnd: sub.current_period_end,
           cancelAt: sub.cancel_at,
           trialEnd: sub.trial_end,
+          store: sub.store,
           loading: false,
           error: null,
         } };

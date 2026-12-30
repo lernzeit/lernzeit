@@ -52,62 +52,28 @@ Deno.serve(async (req) => {
 
     console.log('🎓 Jährlicher Klassenwechsel gestartet...')
 
-    // Hole alle Profile von Kindern (role = 'child')
-    const { data: childProfiles, error: fetchError } = await supabase
-      .from('profiles')
-      .select('id, grade')
-      .eq('role', 'child')
-      .not('grade', 'is', null)
-
-    if (fetchError) {
-      console.error('❌ Fehler beim Laden der Kinderprofile:', fetchError)
-      throw fetchError
-    }
-
-    if (!childProfiles || childProfiles.length === 0) {
-      console.log('ℹ️ Keine Kinderprofile zum Aktualisieren gefunden')
-      return new Response(
-        JSON.stringify({ 
-          success: true, 
-          message: 'Keine Kinderprofile gefunden',
-          updated: 0 
-        }),
-        { headers: { 'Content-Type': 'application/json' } }
-      )
-    }
-
+    // Von oben nach unten, je Klasse eine Anfrage: So rutscht niemand zweimal hoch, und es sind auch bei mehr als 1000
+    // Kindern alle dabei (eine Abfrage liefert höchstens 1000 Zeilen). Klasse 10 ist die höchste und bleibt – bis
+    // 30.12.2026 stand hier 12, und jede Änderung von 10 auf 11 lehnte die Datenbank ab.
     let updatedCount = 0
-
-    // Durchlaufe alle Kinderprofile und steigere die Klasse
-    for (const child of childProfiles) {
-      // Kinder in Klasse 12 bleiben in Klasse 12
-      if (child.grade >= 12) {
-        console.log(`📚 Profil ${child.id} bleibt in der höchsten Klasse`)
-        continue
-      }
-
-      const newGrade = child.grade + 1
-      
-      // Aktualisiere die Klasse
-      const { error: updateError } = await supabase
+    const fehler: string[] = []
+    for (let klasse = 9; klasse >= 1; klasse--) {
+      const { count, error } = await supabase
         .from('profiles')
-        .update({ grade: newGrade })
-        .eq('id', child.id)
-
-      if (updateError) {
-        console.error(`❌ Fehler beim Aktualisieren von Profil ${child.id}:`, updateError.message)
-        continue
-      }
-
-      updatedCount++
+        .update({ grade: klasse + 1 }, { count: 'exact' })
+        .eq('role', 'child')
+        .eq('grade', klasse)
+      if (error) fehler.push(`Klasse ${klasse}: ${error.message}`)
+      else updatedCount += count ?? 0
     }
+    if (fehler.length) console.error('❌ Klassenwechsel unvollständig:', fehler.join('; '))
 
     console.log(`🎉 Klassenwechsel abgeschlossen! ${updatedCount} Kinder aktualisiert.`)
 
     return new Response(
       JSON.stringify({ 
-        success: true,
-        message: `Klassenwechsel erfolgreich abgeschlossen`,
+        success: fehler.length === 0,
+        message: fehler.length ? 'Klassenwechsel unvollständig, siehe Protokoll' : 'Klassenwechsel erfolgreich abgeschlossen',
         updated: updatedCount
       }),
       { 

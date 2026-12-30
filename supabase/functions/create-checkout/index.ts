@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { premiumLautTabelle } from "../_shared/premium-stand.ts";
+import { kundeMitAbo, verlaengertSich } from "../_shared/stripe-abo.ts";
 import { erlaubterPreis } from "../_shared/stripe-preise.ts";
 
 const corsHeaders = {
@@ -31,14 +33,16 @@ serve(async (req) => {
 
   const supabaseClient = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_ANON_KEY") ?? ""
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    { auth: { persistSession: false } }
   );
+  const ablehnen = (error: string, status: number) =>
+    new Response(JSON.stringify({ error }), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status });
 
   try {
     logStep("Function started");
 
-    const authHeader = req.headers.get("Authorization")!;
-    const token = authHeader.replace("Bearer ", "");
+    const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data } = await supabaseClient.auth.getUser(token);
     const user = data.user;
     if (!user?.email) throw new Error("User not authenticated or email not available");
@@ -49,22 +53,38 @@ serve(async (req) => {
     const priceId = erlaubterPreis(body?.price_id);
     if (!priceId) {
       logStep("Price rejected");
-      return new Response(JSON.stringify({ error: "Dieses Abo gibt es nicht." }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 400,
-      });
+      return ablehnen("Dieses Abo gibt es nicht.", 400);
     }
     logStep("Selected price", { priceId });
+
+    const [{ data: profil }, { data: zeile }] = await Promise.all([
+      supabaseClient.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+      supabaseClient.from("subscriptions")
+        .select("plan, status, quelle, trial_end, cancel_at, stripe_customer_id").eq("user_id", user.id).maybeSingle(),
+    ]);
+    if (profil?.role === "child") return ablehnen("Ein Abo kann nur ein Elternkonto abschließen.", 403);
+
+    // Nie zweimal bezahlen lassen (zweiter Tab, Kauf in der App und danach auf der Website)
+    if (zeile?.quelle === "revenuecat" && !zeile.cancel_at && premiumLautTabelle(zeile)) {
+      return ablehnen("Du hast schon ein laufendes Abo aus dem App Store oder von Google Play.", 409);
+    }
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
       apiVersion: "2025-08-27.basil",
     });
 
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId;
-    if (customers.data.length > 0) {
-      customerId = customers.data[0].id;
+    const { kunde, abo } = await kundeMitAbo<Stripe.Subscription>(
+      stripe, { kunde: zeile?.stripe_customer_id, email: user.email }, ["active", "trialing", "past_due"],
+    );
+    if (abo && verlaengertSich(abo)) {
+      return ablehnen(
+        abo.status === "past_due"
+          ? "Dein Abo läuft noch, nur die letzte Zahlung hat nicht geklappt. Bitte aktualisiere deine Zahlungsdaten."
+          : "Du hast schon ein laufendes Abo.",
+        409,
+      );
     }
+    const customerId = kunde ?? undefined;
     logStep("Customer lookup", { customerId: customerId || "new" });
 
     const origin = resolveOrigin(req);

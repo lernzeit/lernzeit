@@ -1,7 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { anfrageBeantworten } from '../_shared/anfrage-beantworten.ts';
-import { htmlSicher, nameFuerMail } from '../_shared/mail-text.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -396,20 +395,9 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
     });
   }
 
-  // Get child profile for notification
-  const { data: childProfile } = await supabase
-    .from('profiles')
-    .select('name')
-    .eq('id', childId)
-    .maybeSingle();
-
   console.log(`Screen time request ${request.id}: ${effectiveRequestedMinutes} minutes (Daily limit: ${dailyLimit}, Canonical available: ${canonicalAvailableMinutes}, Claimed today: ${totalClaimedToday})`);
 
-  // Send email notification to parent
-  // Hoechstens 5 Mails am Tag; die Nachricht selbst steht nur in der App
-  if ((todayRequests?.length ?? 0) < 5) {
-    await sendParentNotification(supabase, parentId as string, nameFuerMail(childProfile?.name), effectiveRequestedMinutes, Boolean(sanitizedMessage), request.id);
-  }
+  // Die Eltern benachrichtigt send-push (Trigger auf screen_time_requests): Mitteilung, sonst E-Mail.
 
   return new Response(JSON.stringify({ 
     success: true, 
@@ -503,144 +491,4 @@ function generateDeepLinks(minutes: number) {
     android_family_link: `https://families.google.com/supervision/time-limits/request?minutes=${minutes}`,
     fallback_web: `https://support.apple.com/en-us/HT201304` // Apple Screen Time support
   };
-}
-
-/**
- * Send email notification to parent when child creates a screen time request.
- * Uses OneSignal Email API. Only sent when push notifications are NOT
- * available for this parent (no registered device or daily_push_enabled=false),
- * to avoid duplicate notifications.
- */
-async function sendParentNotification(
-  supabase: any,
-  parentId: string,
-  childName: string,
-  requestedMinutes: number,
-  mitNachricht: boolean,
-  requestId: string
-) {
-  try {
-    const ONESIGNAL_APP_ID = Deno.env.get('ONESIGNAL_APP_ID');
-    const ONESIGNAL_REST_API_KEY = Deno.env.get('ONESIGNAL_REST_API_KEY');
-    if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
-      console.error('OneSignal credentials not configured – skipping parent email');
-      return;
-    }
-
-    // Fallback-Logik: E-Mail nur senden, wenn KEIN Push möglich ist.
-    // Push ist möglich, wenn (a) der Parent mind. 1 Device in push_tokens hat
-    // UND (b) profiles.daily_push_enabled !== false.
-    // So vermeiden wir doppelte Benachrichtigungen (Push + E-Mail).
-    try {
-      const [{ data: profile }, { data: tokens }] = await Promise.all([
-        supabase
-          .from('profiles')
-          .select('daily_push_enabled')
-          .eq('id', parentId)
-          .maybeSingle(),
-        supabase
-          .from('push_tokens')
-          .select('id')
-          .eq('user_id', parentId)
-          .limit(1),
-      ]);
-
-      const pushEnabled = profile?.daily_push_enabled !== false;
-      const hasDevice = Array.isArray(tokens) && tokens.length > 0;
-
-      if (pushEnabled && hasDevice) {
-        console.log(`📵 Skipping email for parent ${parentId} – push notification will be delivered instead`);
-        return;
-      }
-
-      console.log(
-        `📧 Sending email fallback for parent ${parentId} (pushEnabled=${pushEnabled}, hasDevice=${hasDevice})`,
-      );
-    } catch (checkErr) {
-      // Bei Fehler im Push-Check sicherheitshalber E-Mail senden
-      console.warn('Push capability check failed, sending email anyway:', checkErr);
-    }
-
-    // Get parent's email from auth.users table
-    const { data: parentUser, error: userError } = await supabase.auth.admin.getUserById(parentId);
-
-    if (userError || !parentUser?.user?.email) {
-      console.log('Could not get parent email:', userError?.message || 'No email found');
-      return;
-    }
-
-    const parentEmail = parentUser.user.email;
-    const appUrl = 'https://lernzeit.app';
-    const approvalLink = `${appUrl}?action=approve_request&request_id=${requestId}`;
-
-    const emailSubject = `📱 ${childName} möchte Bildschirmzeit`;
-    const emailHtml = `
-<!DOCTYPE html>
-<html lang="de" dir="ltr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #ffffff; margin: 0; padding: 0;">
-  <div style="max-width: 480px; margin: 0 auto; padding: 0;">
-    <div style="background-color: hsl(187, 85%, 53%); padding: 24px 25px; border-radius: 12px 12px 0 0;">
-      <p style="color: #ffffff; font-size: 22px; font-weight: bold; margin: 0; letter-spacing: -0.5px;">📖 LernZeit</p>
-    </div>
-    <h1 style="font-size: 22px; font-weight: bold; color: hsl(240, 10%, 15%); margin: 24px 25px 12px; padding: 0;">Bildschirmzeit-Anfrage</h1>
-    <p style="font-size: 15px; color: hsl(240, 5%, 45%); line-height: 1.6; margin: 0 25px 20px;">
-      <strong>${htmlSicher(childName)}</strong> hat fleißig gelernt und möchte Bildschirmzeit einlösen:
-    </p>
-    <div style="background-color: #cffafe; border-radius: 12px; padding: 20px; text-align: center; margin: 0 25px 20px;">
-      <div style="font-size: 48px; font-weight: bold; color: #0e7490;">${requestedMinutes}</div>
-      <div style="color: #155e75; font-size: 14px;">Minuten angefragt</div>
-    </div>
-    ${mitNachricht ? `
-    <p style="font-size: 14px; color: #374151; margin: 0 25px 20px;">Dazu gibt es eine Nachricht. Du liest sie in der App.</p>` : ''}
-    <div style="text-align: center; margin: 8px 25px 24px;">
-      <a href="${approvalLink}" style="background-color: hsl(187, 85%, 53%); color: #ffffff; font-size: 15px; font-weight: 600; border-radius: 10px; padding: 14px 28px; text-decoration: none; display: inline-block;">
-        In der App antworten
-      </a>
-    </div>
-    <p style="font-size: 13px; color: hsl(240, 5%, 65%); margin: 0 25px 24px; line-height: 1.5;">
-      Öffne die LernZeit App, um die Anfrage zu genehmigen oder abzulehnen.
-    </p>
-    <div style="font-size: 12px; color: hsl(240, 5%, 65%); margin: 0; padding: 16px 25px; border-top: 1px solid hsl(240, 20%, 92%); text-align: center;">
-      <span style="font-weight: bold; color: hsl(187, 85%, 53%);">LernZeit</span> – Dein persönlicher Lern-Assistent
-    </div>
-  </div>
-</body>
-</html>`.trim();
-
-    const oneSignalResponse = await fetch('https://api.onesignal.com/notifications', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Key ${ONESIGNAL_REST_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        app_id: ONESIGNAL_APP_ID,
-        target_channel: 'email',
-        include_email_tokens: [parentEmail],
-        email_subject: emailSubject,
-        email_body: emailHtml,
-        email_from_name: 'LernZeit',
-        // Absender-Domain post.lernzeit.app ist bei OneSignal einzurichten
-        // (docs/email-einrichtung.md). mail@lernzeit.app war dort nie
-        // eingerichtet; diese Mails konnten nicht zugestellt werden.
-        email_from_address: 'hallo@post.lernzeit.app',
-        email_reply_to_address: 'info@lernzeit.app',
-      }),
-    });
-
-    // Antwort nur verwerfen: sie kann die Adresse enthalten und gehoert nicht ins Protokoll
-    await oneSignalResponse.body?.cancel();
-    if (!oneSignalResponse.ok) {
-      console.error(`OneSignal Email API error [${oneSignalResponse.status}] (parent ${parentId})`);
-    } else {
-      console.log(`📧 Parent notification email sent via OneSignal (parent ${parentId})`);
-    }
-  } catch (error) {
-    // Don't fail the request if email fails
-    console.error('Failed to send parent notification:', error);
-  }
 }

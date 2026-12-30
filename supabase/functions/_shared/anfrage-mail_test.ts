@@ -1,0 +1,18 @@
+import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.208.0/assert/mod.ts';
+import { anfrageMail, mitteilungAngekommen } from './anfrage-mail.ts';
+
+Deno.test('Anfrage-Mail: Name sicher eingesetzt, Link zur Anfrage, Nachricht nur als Hinweis', () => {
+  const mail = anfrageMail({ kindName: 'Mia & <b>Max</b>', minuten: 30, mitNachricht: true, anfrageId: 'abc-1' });
+  assertEquals(mail.betreff, '📱 Mia & <b>Max</b> möchte Bildschirmzeit');
+  assertStringIncludes(mail.html, 'Mia &amp; &lt;b&gt;Max&lt;/b&gt;');
+  assertStringIncludes(mail.html, 'href="https://lernzeit.app?action=approve_request&amp;request_id=abc-1"');
+  assertStringIncludes(mail.html, 'Dazu gibt es eine Nachricht.');
+  assert(!anfrageMail({ kindName: 'Mia', minuten: 5, mitNachricht: false, anfrageId: 'x' }).html.includes('Nachricht'));
+});
+
+Deno.test('OneSignal: leere Versand-Nummer heißt, niemand hat die Mitteilung bekommen', () => {
+  assert(mitteilungAngekommen({ id: '0e70322d', external_id: null }));
+  assert(mitteilungAngekommen({ id: '4bdb27de', errors: { invalid_player_ids: ['x'] } }));
+  for (const a of [{ id: '', errors: { invalid_player_ids: ['x'] } }, { id: '', errors: ['All included players are not subscribed'] },
+    { skipped: true, reason: 'no_devices' }, { error: 'Error: 500' }, null, undefined]) assertEquals(mitteilungAngekommen(a), false);
+});

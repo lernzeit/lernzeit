@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { AboKuendigen } from '@/components/parent/AboKuendigen';
 import { useFamilyLinking } from '@/hooks/useFamilyLinking';
 import { useChildDaySummary } from '@/hooks/useChildDaySummary';
+import { edgeFehlertext } from '@/lib/edgeAntwort';
 import { supabase } from '@/lib/supabase';
 import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { useToast } from '@/hooks/use-toast';
@@ -175,6 +176,11 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
   const status = rcActive ? 'active' as const : sub.status;
   const currentPeriodEnd = rcActive ? null : sub.currentPeriodEnd;
   const cancelAt = rcActive ? null : sub.cancelAt;
+  // Auf der Website: Ein Abo aus einem Store lässt sich nur dort verwalten und kündigen.
+  const storeVerwaltung = Capacitor.isNativePlatform() ? null
+    : sub.store === 'PLAY_STORE' ? { url: 'https://play.google.com/store/account/subscriptions', text: 'In Google Play verwalten oder kündigen' }
+    : sub.store === 'APP_STORE' ? { url: 'https://apps.apple.com/account/subscriptions', text: 'Im App Store verwalten oder kündigen' }
+    : null;
   const { monthly: rcMonthly, annual: rcAnnual, loading: offeringsLoading, error: offeringsError } = useOfferings();
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
@@ -301,7 +307,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
       const { data, error } = await supabase.functions.invoke('create-checkout', {
         body: { price_id: priceId },
       });
-      if (error) throw error;
+      if (error) throw new Error(await edgeFehlertext(error, 'Checkout konnte nicht gestartet werden.'));
       if (data?.url) openStripeUrl(data.url);
     } catch (err) {
       toast({
@@ -359,10 +365,10 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
     try {
       setPortalLoading(true);
       const { data, error } = await supabase.functions.invoke('customer-portal');
-      if (error) throw error;
+      if (error) throw new Error(await edgeFehlertext(error, 'Portal konnte nicht geöffnet werden.'));
       if (data?.url) openStripeUrl(data.url);
-    } catch {
-      toast({ title: 'Fehler', description: 'Portal konnte nicht geöffnet werden.', variant: 'destructive' });
+    } catch (err) {
+      toast({ title: 'Fehler', description: err instanceof Error ? err.message : 'Portal konnte nicht geöffnet werden.', variant: 'destructive' });
     } finally {
       setPortalLoading(false);
     }
@@ -1037,13 +1043,19 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                         </>
                       ) : (
                         <>
-                          <Button variant="outline" className="w-full" size="sm" onClick={handleManageSubscription} disabled={portalLoading}>
-                            {portalLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                            {!isNativeApp && premiumSource !== 'revenuecat' ? 'Zahlungsdaten und Rechnungen' : 'Abo verwalten oder kündigen'}
-                          </Button>
+                          {storeVerwaltung ? (
+                            <Button asChild variant="outline" className="w-full" size="sm">
+                              <a href={storeVerwaltung.url} target="_blank" rel="noopener noreferrer">{storeVerwaltung.text}</a>
+                            </Button>
+                          ) : (
+                            <Button variant="outline" className="w-full" size="sm" onClick={handleManageSubscription} disabled={portalLoading}>
+                              {portalLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                              {!isNativeApp && premiumSource !== 'revenuecat' ? 'Zahlungsdaten und Rechnungen' : 'Abo verwalten oder kündigen'}
+                            </Button>
+                          )}
                           {/* Web-Abo: Kuendigen ueber unsere Funktion statt im Stripe-
                               Portal (Jahresabo ab dem 2. Jahr: ein Monat Frist). */}
-                          {!isNativeApp && premiumSource !== 'revenuecat' && !cancelAt && <AboKuendigen />}
+                          {!isNativeApp && !storeVerwaltung && premiumSource !== 'revenuecat' && !cancelAt && <AboKuendigen />}
                         </>
                       )}
                       {!isNativeApp && (

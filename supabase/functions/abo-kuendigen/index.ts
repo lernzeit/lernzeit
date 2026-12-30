@@ -16,6 +16,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { kuendigungsplan, type Kuendigungsplan } from "../_shared/abo-kuendigung.ts";
 import { esc, FUSS_HTML, FUSS_TEXT, POSTFACH, postfachSenden } from "../_shared/postfach-senden.ts";
+import { kundeMitAbo } from "../_shared/stripe-abo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,13 +83,11 @@ Deno.serve(async (req) => {
     try { aktion = (await req.json())?.aktion === "kuendigen" ? "kuendigen" : "vorschau"; } catch { /* vorschau */ }
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { apiVersion: "2025-08-27.basil" });
-    const kunden = await stripe.customers.list({ email: user.email, limit: 3 });
-    let abo: Abo | undefined;
-    for (const k of kunden.data) {
-      const liste = await stripe.subscriptions.list({ customer: k.id, status: "all", limit: 10 });
-      abo = liste.data.find((a) => ["active", "trialing", "past_due"].includes(a.status));
-      if (abo) break;
-    }
+    const { data: zeile } = await supabase
+      .from("subscriptions").select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
+    const { abo } = await kundeMitAbo<Abo>(
+      stripe, { kunde: zeile?.stripe_customer_id, email: user.email }, ["active", "trialing", "past_due"],
+    );
     if (!abo) return json({ error: "Wir finden kein laufendes Abo zu deinem Konto. Abos aus dem App Store oder von Google Play kündigst du dort." }, 404);
 
     const posten = abo.items.data[0];
@@ -126,7 +125,8 @@ Deno.serve(async (req) => {
           payment_intent: bezahlt.paymentIntent,
           amount: plan.erstattungCent,
           metadata: { grund: "Kuendigung Jahresabo Folgejahr, anteilig", abo: abo.id },
-        });
+          // Zweimal getippt oder zwei Tabs: Stripe erstattet je Abo und Zeitraum nur einmal
+        }, { idempotencyKey: `erstattung-${abo.id}-${posten?.current_period_start ?? bezahlt.paymentIntent}` });
         erstattet = plan.erstattungCent;
       } catch (e) {
         erstattungFehler = String(e).slice(0, 300);

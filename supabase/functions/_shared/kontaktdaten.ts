@@ -44,3 +44,10 @@ export function promptZeile(text: unknown, max: number): string {
     .trim()
     .slice(0, max);
 }
+
+/**
+ * Nutzertext für eine E-Mail an eine eingetippte Adresse: Der Inhalt bleibt, Links sind nicht mehr anklickbar
+ * („beispiel. de“). Sonst ließe sich über ein Formular unter unserem Absender ein Betrugslink an Fremde schicken.
+ */
+export const ohneLinks = (text: string): string =>
+  text.replace(/:(?=\/\/)|(?<=[\p{L}\p{N}-])[.@](?=\p{L})/gu, '$& ');
