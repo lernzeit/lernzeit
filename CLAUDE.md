@@ -31,7 +31,8 @@ Folgen daraus:
   Schritte von `codemagic.yaml`, nicht in den Ordner `ios/`.
 - Der iOS-Build nutzt seit 26.12.2026 `npm ci` (Versionen aus `package-lock.json`), nie `@latest`: Capacitor 9 brach den Build ab.
   Native Pakete im Lockfile = Stand vom 24.10.2026 (iOS 2.1.1); OneSignal nie unter 5.6.1 (vorher ohne `Package.swift`, iOS-Build bricht ab).
-  Neue Capacitor-Hauptversion = eigene Aufgabe (core, cli, ios, android und alle Plugins zusammen, danach Gerätetest).
+  Neue Capacitor-Hauptversion = eigene Aufgabe (core, cli, ios, android und alle Plugins zusammen, danach Gerätetest);
+  ebenso Vite, React Router und Zod. Am 30.12.2026 kamen nur Fehlerbehebungen der Build-Werkzeuge dazu, native Pakete unverändert.
 - Web-Änderungen erreichen die Apps erst mit einem neuen App-Build — die Apps
   enthalten den Web-Teil fest eingebaut.
 - Eine Edge Function, die nur per MCP eingespielt wurde und nicht in `main`
@@ -39,8 +40,9 @@ Folgen daraus:
   Was live laufen soll, gehört deshalb immer auch nach `main`.
 - Jede Edge Function braucht einen Eintrag `[functions.<name>]` mit `verify_jwt` in
   `supabase/config.toml`. Fehlt er, spielt die CLI sie mit `verify_jwt = true` ein (bis
-  03.10.2026 fehlten 9, u. a. `send-push`). Gelöschte Funktionen entfernt der Workflow nicht
-  aus Supabase (z. B. `auth-email-hook` läuft dort noch, ungenutzt).
+  03.10.2026 fehlten 9, u. a. `send-push`). Aus dem Repo entfernte Funktionen laufen in Supabase weiter:
+  Namen in `supabase/alte-funktionen.txt` eintragen; gelöscht werden sie, wenn der Betreiber den Workflow von Hand
+  mit dem Haken „alte Funktionen löschen“ startet.
 
 ## Lovable ablösen (Stand 03.10.2026)
 
@@ -75,7 +77,8 @@ Supabase-Secrets gelöscht werden.
   siehe „Agenten und Cockpit“.
   Auswahl `service_mail_auswahl()`, Protokoll `service_mail_versand`.
 - Support-Postfach info@lernzeit.app: Funktion `support-postfach` (IMAP/SMTP bei IONOS,
-  Secret `IONOS_POSTFACH_PASSWORT`), Regeln in `docs/support/leitfaden.md`, Protokoll
+  Secret `IONOS_POSTFACH_PASSWORT`; `mailparser`/`nodemailer` aktuell halten, Mails kommen von Fremden), Regeln in
+  `docs/support/leitfaden.md`, Protokoll
   `support_postfach_protokoll`. Aus der Claude-Umgebung selbst geht kein IMAP (nur HTTPS).
 
 ## Agenten und Cockpit (Stand 30.12.2026)
@@ -127,7 +130,7 @@ Supabase-Secrets gelöscht werden.
   „Klecksi und die Heftrand-Reise“), Fächer als Hefte mit eigener Farbe und Stickern
   (Tabellen `kind_hefte`, `kind_sticker`). Sticker bei 5/5: Kind wählt selbst aus 56 (`sticker_darf_waehlen()`, `sticker_waehlen()`, Katalog = `STICKER` in `lib/hefte.ts`, nur Emoji bis Version 5), `sticker_vergeben()` (zufällig, nur die ersten 24) für alte App-Versionen. Konfetti bei 5/5 genau einmal (`triggerAllesRichtig`).
   Kind-Start (seit 05.10.2026): Uhr mit „Lernen starten“, Lernpläne, Tagesaufgabe,
-  „Deine Erfolge“ (Lerntage-Kachel + `child/ErfolgeKachel.tsx`). Hefte nur auf der Fächer-Seite,
+  „Deine Erfolge“ (`child/LerntageKachel.tsx`). Hefte nur auf der Fächer-Seite,
   dort auch „Gestalten“.
 - Spiel: Kästchen-Fortschritt, eigenes Ziffernfeld für Zahlenaufgaben, Haken/Rotstift.
 - Eltern: Navigation unten (Heute, Kinder, Abo, Konto), Anfragen mit einem Tipp genehmigen (28.10.2026; Dialog nur bei unbekanntem Gerät oder Family-Link-Absprung), Regeln speichern sofort mit
@@ -265,19 +268,24 @@ Supabase-Secrets gelöscht werden.
   läuft nur ab 10 neuen auswertbaren Meldungen (wrong_answer, confusing_question, other …; nicht too_hard/too_easy/good_question).
 - In Prompts höchstens 3 passende Regeln je Frage, Fach vor allgemein (`_shared/prompt-regeln.ts`, Live, Vorproduktion, Modellvergleich).
 
-## Sicherheit (Stand 05.10.2026)
+## Sicherheit (Stand 30.12.2026)
 
-- SECURITY-DEFINER-Funktionen sind über `/rest/v1/rpc` für jeden aufrufbar, der EXECUTE hat
-  (Standard: auch `anon`). Neue Funktionen entweder `auth.uid()` prüfen oder
-  `revoke execute … from public, anon, authenticated` (siehe `20261005210000_rpc_absichern.sql`).
-  Danach `get_advisors` (security) ansehen.
-- Eltern-Kind-Verknüpfung nur über `claim_invitation_code` oder Service-Rolle; die Policies auf
-  `parent_child_relationships` erlauben keine INSERTs.
-- `DROP` über das Supabase-MCP hängt (Timeout); Policies mit `ALTER POLICY` ändern, Cron-Jobs nur im Dashboard.
-- Keine Zugangsdaten ins Repo (am 05.10.2026 noch öffentlich); e2e liest `E2E_*` aus der Umgebung.
-- Ab 30.10.2026 bekommen NEUE Tabellen in `public` keine automatischen Rechte mehr (Supabase). In jeder Migration,
-  die eine Tabelle anlegt, `grant … to authenticated, service_role` (und `anon` nur, wenn nötig) selbst schreiben;
-  RLS bleibt die eigentliche Schranke. Bestehende Tabellen behalten ihre Rechte.
+Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentlich, samt Verlauf: keine Zugangsdaten, keine offenen Lücken.
+
+- Jedes Konto kann Tabellen und RPCs direkt ansprechen. RLS regelt, wer schreibt; Trigger `*_absichern`, welche Werte (nur bei
+  `current_user` anon/authenticated). Neue schreibbare Spalte = dort mitdenken.
+- Neue Tabelle: RLS, `revoke all … from anon, authenticated`, dann nur Nötiges mit `grant` (Supabase gibt hier weiter alle Rechte, anders
+  als angekündigt). Bezug zu einer Person als Fremdschlüssel `on delete cascade` und mit einem Spaltennamen aus `nutzerdaten_export()`.
+- Neue SECURITY-DEFINER-Funktion: `auth.uid()` prüfen oder `revoke execute … from public, anon, authenticated`. Danach `get_advisors`.
+- Neue KI-Funktion: `kiGrenzeErreicht()` (Tagesgrenze je Konto). Texte aus der App nie in den gemeinsamen Fragenvorrat; Ausgabe nur `quality_status = 'ok'`.
+- Regeln (`child_settings`) und Anfragen gibt es je Kind einmal, für alle Eltern. Eltern-Kind-Verknüpfung nur über `claim_invitation_code`
+  oder Service-Rolle; bisherige Eltern werden benachrichtigt und können das neue Elternteil trennen.
+- Premium: `_shared/premium-stand.ts` = SQL `ich_habe_premium()` (3 Tage Frist bei Store-Abos), Regeln danach `REGELN_OHNE_PREMIUM`;
+  Stripe-Kunden über `kundeMitAbo()`.
+- Netzfehler ist nicht „leer“: `{ error }` immer auswerten, nach Ladefehlern nichts bearbeiten lassen, `.update()` mit `.select('id')` prüfen
+  (`npm run test:speichern`).
+- `DROP` und `DELETE` über das Supabase-MCP hängen (Rückfrage, Timeout); Policies mit `ALTER POLICY` ändern, Cron-Jobs nur im Dashboard.
+- e2e liest `E2E_*` aus der Umgebung.
 
 ## Anmeldung mit Google (Stand 06.10.2026)
 
@@ -286,6 +294,8 @@ Supabase-Secrets gelöscht werden.
   (`services/googleAnmeldung.ts`). Website: Weiterleitung + `public/google-rueckkehr.html`; Apps:
   `@capgo/capacitor-social-login` (nur Google, `facebook: false` in `capacitor.config.ts` und
   codemagic – kein Facebook-SDK in der Kinder-App, Build bricht sonst ab).
+- Anmeldung der Apps über den Browser (Apple auf Android, Ersatzweg Google): Code mit PKCE, eigener Client `lernzeit-oauth`
+  (`nativeOAuth.ts`, 30.12.2026); Zugangsdaten in `de.lernzeit.app://`-Adressen nimmt die App nicht an.
 - Schalter in `config/google.ts` (Web, iOS-Client-ID, Android); aus = bisheriger Weg. Einrichtung
   in Google Cloud/Supabase: `docs/google-anmeldung.md`. Kein eigenes Budget für eine Supabase-Domain.
 - Im Facebook-/Instagram-Browser sperrt Google jede Anmeldung, Apple verlangt Passwort und Zwei-Faktor-Code.

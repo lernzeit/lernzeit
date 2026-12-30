@@ -30,6 +30,7 @@ einfache Anleitungsfragen selbst beantworten, alles andere als Entwurf.
    Originalmail selbst an. Der `text` beginnt mit der Anrede und endet vor
    „Viele Grüße“.
    Ist `weitere` > 0, danach erneut `neu` abrufen, bis nichts mehr offen ist.
+   Steht als Text „(Diese Mail lässt sich nicht lesen …)“, nur `erledigt` setzen und im Bericht nennen: Der Betreiber sieht sie im Postfach an.
 3. Am Ende eine kurze Zusammenfassung: was beantwortet wurde, welche Entwürfe
    im IONOS-Ordner „Entwürfe“ warten (mit Grund), was dringend ist.
 
@@ -102,7 +103,9 @@ anteilige Erstattung), Widerruf = Abo sofort beenden und alle Zahlungen
 dieses Vertrags erstatten (binnen 14 Tagen). Danach `bearbeitet_am` und
 `notiz` setzen und dem Kunden das Vertragsende bestätigen (Entwurf, Gruppe B).
 Ist `bestaetigung_fehler` gesetzt, die Eingangsbestätigung von Hand
-nachschicken. Store-Abos (App Store, Google Play) kann nur der Store beenden.
+nachschicken. Das trifft auch Erklärungen über den Grenzen für automatische
+Mails (3 je Adresse, 100 insgesamt in 24 Stunden); gespeichert werden sie
+immer. Store-Abos (App Store, Google Play) kann nur der Store beenden.
 
 ### C — ohne Antwort abhaken (`erledigt`)
 
