@@ -141,10 +141,10 @@ jobs:
 
   alte_funktionen:
     name: Alte Edge Functions löschen
-    # Nur von Hand. 49 Funktionen von 2025, die nicht mehr im Repo stehen, aber in Supabase weiterlaufen und nicht
-    # prüfen, wer sie aufruft (Sicherheits-Check 30.12.2026). Gelöscht wird nur, was in der Liste steht. Der
-    # Quelltext liegt in der Git-Geschichte. Vor dem Eintragen prüfen: kein Aufruf im Code und in älteren Apps
-    # (Protokolle), in Cron-Jobs, Datenbank-Funktionen und Triggern, kein Hook in Supabase Auth.
+    # Nur von Hand. Funktionen, die nicht mehr im Repo stehen, laufen in Supabase weiter; am 30.12.2026 waren es 49,
+    # alle gelöscht. Gelöscht wird nur, was in supabase/alte-funktionen.txt steht. Vor dem Eintragen prüfen: kein
+    # Aufruf im Code und in älteren Apps (Protokolle), in Cron-Jobs, Datenbank-Funktionen und Triggern, kein Hook in
+    # Supabase Auth.
     if: github.event_name == 'workflow_dispatch' && inputs.alte_funktionen_loeschen
     runs-on: ubuntu-latest
     steps:
@@ -160,7 +160,7 @@ jobs:
           curl -fsS -H "$kopf" "$api" | jq -r '.[].slug' > /tmp/live.txt
           fehler=0
           while read -r name; do
-            [ -n "$name" ] || continue
+            case "$name" in ''|'#'*) continue ;; esac
             if [ -d "supabase/functions/$name" ]; then
               echo "::error::$name steht im Repo und bleibt"; fehler=1
             elif ! grep -qxF -- "$name" /tmp/live.txt; then
