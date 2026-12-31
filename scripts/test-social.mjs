@@ -45,6 +45,16 @@ pruefe('Klecksi erzählt', grund(mit(satz, { inhalt: { oben: 'Klecksi erzählt',
 bemaengelt('Herabsetzung', mit(satz, { inhalt: { satz: 'Mein Kind ist einfach faul.' } }), 'Herabsetzung');
 bemaengelt('unbekannte Vorlage', mit(satz, { vorlage: 'quatsch' }), 'vorlage');
 bemaengelt('Tipps nur als Karussell', mit(satz, { vorlage: 'tipps', format: 'reel' }), 'format');
+// Bild-Formate: das Bild traegt, hoechstens eine kurze Zeile
+const such = { schluessel: 'test-such', vorlage: 'suchbild', format: 'reel', zielgruppe: 'familie', thema: 'Suchbild',
+  text: 'Wie viele Sekunden hast du gebraucht?\n\nErstellt mit KI.', inhalt: { motiv: 'huetchen', welt: 'silvester' } };
+pruefe('gutes Suchbild', grund(such).length === 0, JSON.stringify(grund(such)));
+bemaengelt('Suchbild: unbekanntes Motiv', mit(such, { inhalt: { motiv: 'hase' } }), 'motiv');
+bemaengelt('Bild-Format: Zeile zu lang', mit(such, { inhalt: { frage: 'Findest du unter allen diesen vielen bunten Figuren den einen ohne Hut?' } }), '42 Zeichen');
+bemaengelt('Bild-Format: Beschreibung zu lang', mit(such, { text: `${'Such mit deinem Kind. '.repeat(13)}Erstellt mit KI.` }), '260');
+bemaengelt('Falten: unbekanntes Modell', mit(such, { vorlage: 'falten', inhalt: { modell: 'elefant', frage: 'Was wird das?' } }), 'modell');
+pruefe('Falten', grund(mit(such, { vorlage: 'falten', inhalt: { modell: 'hund', frage: 'Was wird das?' } })).length === 0);
+bemaengelt('Hände: nur 2 bis 9', mit(such, { vorlage: 'haende', inhalt: { beispiele: [1, 7] } }), 'beispiele');
 pruefe('rechne: Punkt vor Strich', rechne('2 + 3 · 4') === 14);
 pruefe('rechne: Komma und Division', rechne('60 : 0,8') === 75);
 pruefe('rechne: führt keinen Code aus', rechne('process.exit(1)') === null && rechne('1;2') === null);

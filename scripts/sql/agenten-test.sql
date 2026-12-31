@@ -140,6 +140,14 @@ select test.gleich(public.agent_beitrag(:'gut'::jsonb || jsonb_build_object('sch
 select test.gleich(public.social_text_fehler('Hol dir jetzt Premium! Erstellt mit KI.', 'jugendliche'), array['Kaufaufforderung an Kinder oder Jugendliche'], 'keine Kaufaufforderung an Jugendliche');
 select test.gleich(public.social_text_fehler('Als Vater von drei Töchtern kenne ich das. Erstellt mit KI.', 'eltern'), array['Auftreten als Person'], 'keine Person');
 select test.gleich(public.social_text_fehler('Danke an @lernzeit_app und @anna.k! Erstellt mit KI.', 'eltern'), array['Personen markiert'], 'keine Personen markieren');
+-- TikTok: Reels und Karussells auf allen drei Kanaelen, einzelne Bilder nicht
+select public.agent_beitrag(:'gut'::jsonb || jsonb_build_object('schluessel', 'b:tt' || f, 'format', f, 'geplant_fuer', now() + make_interval(days => 4 + n::int)))
+  from unnest(array['reel', 'karussell', 'bild']) with ordinality x(f, n);
+select test.gleich((select string_agg(cardinality(kanaele)::text, ',' order by schluessel) from public.social_beitraege where schluessel like 'b:tt%'), '2,3,3', 'TikTok je Format');
+select test.gleich(public.agent_beitrag(:'gut'::jsonb || jsonb_build_object('schluessel', 'b:yt', 'kanaele', '["youtube"]'::jsonb, 'geplant_fuer', now() + interval '9 days')) ->> 'ok', 'false', 'keine anderen Kanaele');
+reset role;
+delete from public.social_beitraege where schluessel like 'b:tt%';
+set role service_role;
 select jsonb_array_length(public.agent_beitraege_holen(30)) as n1 \gset
 select test.gleich(:n1, 1, 'faelliger Beitrag');
 select test.gleich((public.agent_beitraege_holen(30) -> 0 ->> 'erneut')::boolean, true, 'zweites Holen nur mit Hinweis');

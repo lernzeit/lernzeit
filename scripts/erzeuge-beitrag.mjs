@@ -31,9 +31,18 @@ function tonspur(datei, sekunden, ereignisse) {
       spur[start + i] += Math.sin(2 * Math.PI * hz * t) * Math.exp((-6 * t) / dauer) * Math.min(1, t * 400) * laut;
     }
   };
+  /** Papier: kurzes, weiches Rauschen. */
+  const rascheln = (ab) => {
+    const start = Math.round(ab * RATE); let tief = 0; let zufall = 1;
+    for (let i = 0; i < 0.16 * RATE && start + i < n; i++) {
+      zufall = (zufall * 48271) % 2147483647; tief += ((zufall / 1073741823.5 - 1) - tief) * 0.35;
+      spur[start + i] += tief * Math.sin((Math.PI * i) / (0.16 * RATE)) * 0.3;
+    }
+  };
   for (const { t, art } of ereignisse) {
     if (art === 'tick') { ton(t, 1250, 0.05, 0.22); ton(t, 620, 0.07, 0.16); }
     if (art === 'blase') { ton(t, 540, 0.12, 0.2); ton(t + 0.05, 810, 0.14, 0.18); }
+    if (art === 'papier') rascheln(t);
     if (art === 'geschafft') [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => ton(t + i * 0.09, hz, 0.7, 0.2));
   }
   const puffer = Buffer.alloc(44 + n * 2);
@@ -58,10 +67,11 @@ if (schalter.includes('--pruefen')) { console.error('In Ordnung.'); process.exit
 const ziel = resolve('werbung/ausgabe', beitrag.schluessel);
 mkdirSync(ziel, { recursive: true });
 const formen = await ladeTs('src/components/klecksi/formen.ts');
+const falten = await ladeTs('src/lib/falten.ts');
 const dateien = [];
 const browser = await starteBrowser();
 try {
-  for (const [nr, blatt] of blaetter(beitrag, formen).entries()) {
+  for (const [nr, blatt] of blaetter(beitrag, formen, falten).entries()) {
     const seite = await browser.newPage({ viewport: { width: blatt.groesse.breite, height: blatt.groesse.hoehe }, deviceScaleFactor: 1 });
     seite.on('pageerror', (e) => { throw e; });
     await seite.setContent(blatt.html, { waitUntil: 'load' });
@@ -82,13 +92,13 @@ try {
           await seite.evaluate((t) => window.render(t), i / FPS);
           await seite.screenshot({ path: join(bilder, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 94 });
         }
-        tonspur(join(bilder, 'ton.wav'), blatt.dauer, toene(beitrag));
+        tonspur(join(bilder, 'ton.wav'), blatt.dauer, toene(beitrag, falten));
         const datei = join(ziel, 'video.mp4');
         execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', join(bilder, '%04d.jpg'), '-i', join(bilder, 'ton.wav'),
           '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-g', '60', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2',
           '-shortest', '-movflags', '+faststart', datei], { stdio: 'inherit' });
         // Titelbild: beim Raetsel die offene Frage, sonst das fertige Bild.
-        await seite.evaluate((t) => window.render(t), beitrag.vorlage === 'raetsel' ? 1.2 : 1000);
+        await seite.evaluate((t) => window.render(t), { raetsel: 1.2, suchbild: 1.2, haende: 4.6 }[beitrag.vorlage] ?? 1000);
         await seite.screenshot({ path: join(ziel, 'titel.jpg'), type: 'jpeg', quality: 90 });
         dateien.push(datei, join(ziel, 'titel.jpg'));
       } finally {
