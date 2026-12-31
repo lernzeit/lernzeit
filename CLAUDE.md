@@ -97,6 +97,16 @@ Supabase-Secrets gelöscht werden.
   nie Kinder, höchstens zehn am Tag, Schalter „Abwanderung“. Wird der Hinweistext geändert, Datum in `NACHFRAGE_HINWEIS` und Datenschutz mitziehen.
   Auswahl `nachfrage_auswahl()`, Stufen `eltern_stufen()`, Protokoll `nachfrage_versand`.
 
+## Kind verbinden (Stand 31.12.2026)
+
+- Elternkonto ohne Kind sieht zuerst „Wo lernt dein Kind?“ (`parent/KindVerbinden.tsx`, `lib/kindVerbinden.ts`), nicht mehr die vier Erklärseiten
+  (die stehen unter Konto → Hilfe). Einwilligung (`consent_given_at`) vor jedem Code, verknüpft wird nur über `claim_invitation_code`.
+  „Auf diesem Gerät“: Das neue Kinderkonto löst den Code in einem zweiten Client selbst ein; „übergeben“ tauscht die Sitzung und lädt neu.
+- „Später“ blendet den Schritt 24 Stunden aus, die Karte auf „Heute“ öffnet ihn wieder. Ereignis `verbinden_weg` (eigenes_geraet, dieses_geraet, spaeter).
+- Einladung geteilt (`invitation_codes.geteilt_am`, RPC `einladung_geteilt`), nach 24 Stunden nicht eingelöst: ein Push, einmal je Elternteil,
+  8–20 Uhr, statt der Erinnerungen nach 24/72 Stunden. Regeln `_shared/einladung-erinnerung.ts`, gemerkt als Stufe 3 in `parent_link_reminders`.
+- Test: `npm run build && npm run test:kind-verbinden`. SQL: `scripts/test-einladung.sh`.
+
 ## Messung der Website (Stand 04.10.2026)
 
 - Events gehen nur in `analytics_events` (keine Cookies, kein Drittanbieter). Gemessen wird

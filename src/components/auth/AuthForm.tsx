@@ -16,6 +16,7 @@ import { PASSWORT_LINK_ZIEL, PASSWORT_SEITE } from '@/lib/passwortLink';
 import { googleDirekterWeg, googleImAppBrowserGesperrt, googleNativ, googleWebAbschliessen, googleWebStarten } from '@/services/googleAnmeldung';
 import { track, trackFireAndForget } from '@/lib/analytics';
 import { translateError } from '@/utils/errorMessages';
+import { neueKinderAdresse } from '@/lib/kindangaben';
 import { fehlerTyp, useRegistrierungsMessung } from '@/hooks/useRegistrierungsMessung';
 import { Shield, Heart, Mail, Lock, User, GraduationCap, Gift, UserPlus, KeyRound, ChevronLeft, Check, Smartphone } from 'lucide-react';
 import Handy from '@/components/landing/Handy';
@@ -488,11 +489,6 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
     return !data;
   };
 
-  const generatePseudoEmail = (uname: string): string => {
-    const random = Math.random().toString(36).substring(2, 6);
-    return `${uname.toLowerCase()}_${random}@lernzeit.internal`;
-  };
-
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -549,7 +545,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
           return;
         }
 
-        const pseudoEmail = generatePseudoEmail(username);
+        const pseudoEmail = neueKinderAdresse(username);
 
         // Create child account via edge function (admin API, auto-confirmed).
         // Der Einladungscode ist optional: Ein Kind darf sich auch ohne Eltern

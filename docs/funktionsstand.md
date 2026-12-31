@@ -167,7 +167,8 @@ Seitdem gibt es den Hinweis „Handysperre ist aus“ in der Eltern-Ansicht, ein
 | Ziel | Weg | Beschriftung |
 |---|---|---|
 | Navigation unten | – | **Heute · Kinder · Abo · Konto** |
-| Kind anlegen und Einladungscode erzeugen | **Kinder** → Bereich „Kind einladen“ | Profil mit Name und Klassenstufe, dann Knopf **„Code erstellen“**; „Aktive Einladungen“; der Link ist 7 Tage gültig, der Code funktioniert auch von Hand |
+| Erstes Kind verbinden (ab dem Build nach dem 31.12.2026) | direkt nach der Registrierung | **„Wo lernt dein Kind?“** → **„Auf seinem eigenen Handy oder Tablet“** (Einwilligung, „Einladung senden“, QR-Code, Code) oder **„Auf diesem Gerät“** (Konto anlegen, „Jetzt an dein Kind übergeben“); „Später“ führt in die Übersicht |
+| Weiteres Kind einladen, Einladungscode erzeugen | **Kinder** → Bereich „Kind einladen“ | Einwilligung, dann Knopf **„Code erstellen“**; „Aktive Einladungen“; der Link ist 7 Tage gültig, der Code funktioniert auch von Hand |
 | Anfragen bearbeiten | **Heute → Anfragen** | **„Genehmigen“**, **„Ablehnen“**; Dialog: **„Genehmigen & Family Link öffnen“** (Android), **„Nur genehmigen (später freigeben)“**, **„Genehmigen“** (iPhone mit LernZeit-Sperre, Hinweis „LernZeit gibt die Zeit auf dem iPhone von … frei“) |
 | Leere Liste | Heute → Anfragen | „Keine offenen Anfragen“ |
 | Kind öffnen | **Kinder** → Kind antippen → Reiter **Übersicht · Regeln · Lernplan · Konto** | |

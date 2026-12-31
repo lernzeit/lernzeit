@@ -248,6 +248,7 @@ const Index = () => {
     return (
       <Suspense fallback={<LoadingFallback />}>
         <UserProfile
+          key={user.id}
           user={user}
           onSignOut={handleSignOut}
           onStartGame={handleStartGame}

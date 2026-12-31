@@ -385,9 +385,11 @@ export const seiten: Inhaltsseite[] = [
       {
         h2: '2. Kind einladen und verbinden',
         schritte: [
-          'Im Eltern-Bereich unter „Kinder“ auf „Kind einladen“ tippen. Bestätige die Einwilligung und tippe auf „Code erstellen“.',
-          'Schick den Link mit „Link teilen“ an dein Kind. Es öffnet ihn auf seinem eigenen Handy oder gibt den sechsstelligen Code in der App ein. Der Code gilt 7 Tage.',
-          'Dein Kind wählt bei der Registrierung „Ich bin ein Kind“. Eine eigene E-Mail-Adresse braucht es nicht, ein Benutzername genügt. Hat es sich schon ohne Code registriert, gibt es den Code später unter Einstellungen → „Eltern-Verknüpfung“ ein.',
+          'Nach der Registrierung fragt LernZeit: „Wo lernt dein Kind?“ Hat es ein eigenes Handy oder Tablet, bestätige die Einwilligung und tippe auf „Einladung senden“.',
+          'Dein Kind öffnet den Link auf seinem Gerät, scannt den QR-Code oder gibt den sechsstelligen Code in der App ein. Link und Code gelten 7 Tage.',
+          'Lernt dein Kind auf deinem Gerät? Dann wähle „Auf diesem Gerät“, leg sein Konto an und gib das Gerät weiter.',
+          'Weitere Kinder lädst du unter „Kinder“ bei „Kind einladen“ ein: Einwilligung bestätigen, „Code erstellen“, „Link teilen“.',
+          'Auf dem eigenen Gerät wählt dein Kind bei der Registrierung „Ich bin ein Kind“. Eine eigene E-Mail-Adresse braucht es nicht, ein Benutzername genügt. Hat es sich schon ohne Code registriert, gibt es den Code später unter Einstellungen → „Eltern-Verknüpfung“ ein.',
         ],
       },
       {
