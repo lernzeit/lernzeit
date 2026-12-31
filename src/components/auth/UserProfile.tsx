@@ -748,9 +748,6 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
   if (profile?.role === 'parent') {
     return (
       <div className="min-h-[100dvh] bg-background pt-safe-top">
-        {showOnboarding && (
-          <OnboardingTutorial role="parent" onComplete={handleOnboardingComplete} />
-        )}
         <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-3">
           {/* Testphase vorbei: eine ruhige Zeile mit Knopf */}
           {trialJustExpired && (

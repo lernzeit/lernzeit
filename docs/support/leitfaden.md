@@ -59,7 +59,7 @@ Nur wenn die Frage eindeutig dazu passt und eine Anleitung genügt:
 
 | Frage | Antwort (Fakten) |
 |---|---|
-| Kind verbinden, Code, Einladungslink | Eltern-Dashboard → „Kind einladen“ → Einwilligung bestätigen → „Code erstellen“ → „Link teilen“. Das Kind öffnet den Link auf seinem eigenen Handy oder gibt den Code in der App ein. Der Link gilt 7 Tage; abgelaufen → neuen Code erstellen. |
+| Kind verbinden, Code, Einladungslink | Neue App: Nach der Registrierung kommt „Wo lernt dein Kind?“ (eigenes Gerät: Einladung oder QR-Code; dieses Gerät: Konto gleich anlegen). Sonst und für weitere Kinder: Eltern-Dashboard → „Kind einladen“ → Einwilligung bestätigen → „Code erstellen“ → „Link teilen“. Das Kind öffnet den Link auf seinem eigenen Handy oder gibt den Code in der App ein. Der Link gilt 7 Tage; abgelaufen → neuen Code erstellen. |
 | Eltern-Passwort vergessen | Anmeldeseite → „Passwort vergessen?“ → E-Mail-Adresse eingeben → Link in der Mail öffnen (auch im Spam-Ordner nachsehen). |
 | Passwort des Kindes vergessen | Eltern-Dashboard → Reiter „Kinder“ → beim Kind „Passwort zurücksetzen“. Geht bei Kinderkonten mit Benutzername (ohne E-Mail). |
 | Wie lösche ich mein Konto? | Eltern-Dashboard → „Konto“ → ganz unten „Account löschen“. Der Haken „Auch die Konten von … löschen“ (voreingestellt) nimmt die Kinder-Konten mit; ein Kind mit einem zweiten Elternteil behält seins. Ein laufendes Abo vorher kündigen. Nur die Anleitung — nie selbst löschen. |

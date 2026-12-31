@@ -1,5 +1,6 @@
 import { requestPushPermissionNow } from '@/hooks/useOneSignal';
 import { trackFireAndForget } from '@/lib/analytics';
+import { supabase } from '@/lib/supabase';
 
 export const INVITE_BASE_URL = 'https://lernzeit.app';
 
@@ -44,6 +45,10 @@ export async function shareInviteLink(code: string): Promise<ShareResult> {
 
   if (method !== 'failed') {
     trackFireAndForget('invite_link_shared', { method });
+    // Ab jetzt läuft die Frist für die eine Erinnerung nach 24 Stunden (send-push, _shared/einladung-erinnerung.ts)
+    void supabase.rpc('einladung_geteilt', { p_code: code }).then(({ error }) => {
+      if (error) console.warn('einladung_geteilt:', error.message);
+    });
     void requestPushPermissionNow();
   }
 

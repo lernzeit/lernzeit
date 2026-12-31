@@ -1331,6 +1331,7 @@ export type Database = {
           consent_given_at: string | null
           created_at: string | null
           expires_at: string
+          geteilt_am: string | null
           id: string
           is_used: boolean | null
           parent_id: string
@@ -3224,6 +3225,7 @@ export type Database = {
         Args: { claiming_child_id: string; code_to_claim: string }
         Returns: Json
       }
+      einladung_geteilt: { Args: { p_code: string }; Returns: undefined }
       cleanup_expired_codes: {
         Args: Record<PropertyKey, never>
         Returns: undefined

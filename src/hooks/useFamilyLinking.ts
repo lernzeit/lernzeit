@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/hooks/use-toast';
 import { trackFireAndForget } from '@/lib/analytics';
+import { einladungAnlegen } from '@/lib/kindVerbinden';
 
 interface InvitationCode {
   id: string;
@@ -77,33 +78,7 @@ export function useFamilyLinking() {
   const generateInvitationCode = async (parentId: string, consentGivenAt?: string): Promise<string | null> => {
     setLoading(true);
     try {
-      // Call database function to generate unique code
-      const { data, error } = await supabase.rpc('generate_invitation_code');
-      
-      if (error) throw error;
-      
-      const newCode = data;
-      const expiresAt = new Date();
-      // Einladungscodes sind 7 Tage gültig – Eltern registrieren sich oft, wenn
-      // das Kindergerät nicht in Reichweite ist.
-      expiresAt.setDate(expiresAt.getDate() + 7);
-
-      // Insert the code into the database with consent timestamp
-      const insertData: any = {
-        code: newCode,
-        parent_id: parentId,
-        expires_at: expiresAt.toISOString(),
-      };
-      if (consentGivenAt) {
-        insertData.consent_given_at = consentGivenAt;
-      }
-
-      const { error: insertError } = await supabase
-        .from('invitation_codes')
-        .insert(insertData);
-
-      if (insertError) throw insertError;
-
+      const newCode = await einladungAnlegen(parentId, consentGivenAt);
       trackFireAndForget('invitation_code_created', {});
 
       toast({

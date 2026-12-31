@@ -49,6 +49,8 @@ export type AnalyticsEventName =
   | 'invitation_code_redeemed'
   | 'invite_link_shared'
   | 'onboarding_step_viewed'
+  // „Wo lernt dein Kind?“ (31.12.2026): weg = eigenes_geraet, dieses_geraet, spaeter
+  | 'verbinden_weg'
   | 'child_linked'
   | 'first_learning_session'
   | 'screen_time_requested'

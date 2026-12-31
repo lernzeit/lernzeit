@@ -32,7 +32,7 @@ import { track, trackFireAndForget } from '@/lib/analytics';
 import { 
   RefreshCw, Users, Smartphone, Plus, Copy, Trash2, Key, User,
   GraduationCap, Settings, BarChart3, Loader2, Crown, Check,
-  AlertTriangle, Clock, Sparkles, CheckCircle, Droplet, ChevronDown, ChevronLeft, ChevronRight, LogOut, Download, Apple, Gift, Share2
+  AlertTriangle, CircleHelp, Clock, Sparkles, CheckCircle, Droplet, ChevronDown, ChevronLeft, ChevronRight, LogOut, Download, Apple, Gift, Share2
 } from 'lucide-react';
 import { ChildLearningAnalysis } from '@/components/ChildLearningAnalysis';
 import { HandyzeitUebersicht } from '@/components/parent/HandyzeitUebersicht';
@@ -58,6 +58,8 @@ import { openStripeUrl } from '@/utils/checkoutRedirect';
 import { OnboardingNextStepCard } from '@/components/parent/OnboardingNextStepCard';
 import { AbwanderungNachfrage } from '@/components/parent/AbwanderungUmfrage';
 import { shareInviteLink, buildInviteLink } from '@/lib/inviteLink';
+import { KindVerbinden } from '@/components/parent/KindVerbinden';
+import { OnboardingTutorial } from '@/components/OnboardingTutorial';
 
 // Farbiger Drachen (Kite) im Stil des Google Family Link Logos.
 // Vier Quadranten in den Google-Markenfarben + dunkle Schnur.
@@ -136,6 +138,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
   const [requestsRefreshTrigger, setRequestsRefreshTrigger] = useState(0);
   const [familyLinkInstallOpen, setFamilyLinkInstallOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [hilfeOffen, setHilfeOffen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
   const { shouldShow: ratingShouldShow, dismiss: ratingDismiss } = useRatingPrompt(userId, 'parent');
 
@@ -505,7 +508,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
     }
   }, [totalPendingRequests]);
 
-  // Derselbe Einladungsablauf wird im Einstieg und im Kinder-Reiter verwendet.
+  // Einladen im Reiter „Kinder“. Eltern ohne Kind sehen vorher KindVerbinden („Wo lernt dein Kind?“).
   const invitationSection = (
           <Card ref={inviteRef}>
             <CardHeader className="pb-3">
@@ -615,7 +618,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
         </div>
         <button
           type="button"
-          onClick={() => setActiveTab('konto')}
+          onClick={() => { if (showFocusedEntry) deferParentEntry(); setActiveTab('konto'); }}
           aria-label="Konto"
           className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-base font-extrabold text-primary ring-1 ring-inset ring-primary/15 transition-colors hover:bg-primary/15"
         >
@@ -629,30 +632,13 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
           <span>Familiendaten werden geladen …</span>
         </div>
       ) : showFocusedEntry ? (
-        <section aria-labelledby="parent-entry-title" className="mx-auto w-full max-w-xl min-w-0 space-y-6 pt-2">
-          <div className="flex justify-end gap-1">
-            <Button variant="ghost" size="sm" onClick={() => { deferParentEntry(); setActiveTab('konto'); }}>
-              <Settings className="h-4 w-4" />
-              Konto
-            </Button>
-          </div>
-          <div className="space-y-4">
-            <h2 id="parent-entry-title" className="text-2xl font-bold break-words">
-              Lege jetzt das Profil deines Kindes an
-            </h2>
-            <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-              <li>Dein Kind meldet sich auf seinem eigenen Gerät an.</li>
-              <li>Es löst Aufgaben und sammelt Bildschirmzeit.</li>
-              <li>Es fragt Bildschirmzeit an, du gibst sie frei.</li>
-            </ul>
-          </div>
-          {invitationSection}
-          <div className="text-center">
-            <Button variant="link" className="text-muted-foreground" onClick={deferParentEntry}>
-              Später
-            </Button>
-          </div>
-        </section>
+        <KindVerbinden
+          parentId={userId}
+          offenerCode={activeCodes[0]?.code}
+          emailBestaetigt={emailVerified}
+          onSpaeter={deferParentEntry}
+          onFertig={async () => { await loadFamilyData(userId); deferParentEntry(); }}
+        />
       ) : (
       <Tabs ref={tabsRef} value={activeTab} onValueChange={reiterWechseln} className="space-y-6">
         {/* Navigation unten am Daumen */}
@@ -703,7 +689,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
             parentId={userId}
             linkedChildren={linkedChildren}
             activeCodes={activeCodes}
-            onCreateCode={goToInviteSection}
+            onCreateCode={() => setEntryDeferred({ userId, until: 0 })}
             onShowCode={goToInviteSection}
           />
 
@@ -1169,6 +1155,16 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
             </li>
+            <li>
+              <button type="button" onClick={() => setHilfeOffen(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                <CircleHelp className="h-5 w-5 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-tinte">Hilfe</span>
+                  <span className="block text-xs text-muted-foreground">So funktioniert LernZeit, in vier kurzen Seiten</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            </li>
           </ul>
           <div className="space-y-6 pt-2">
             <Card>
@@ -1269,6 +1265,8 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
       </Tabs>
       )}
 
+
+      {hilfeOffen && <OnboardingTutorial role="parent" onComplete={() => setHilfeOffen(false)} />}
 
       {/* Family Link not installed dialog */}
       <Dialog open={familyLinkInstallOpen} onOpenChange={setFamilyLinkInstallOpen}>
