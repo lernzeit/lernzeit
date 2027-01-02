@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { anfrageBeantworten } from '../_shared/anfrage-beantworten.ts';
-import { type Anfrage, zusammenfassen } from '../_shared/anfragen.ts';
+import { abgemachteMinuten, type Anfrage, zusammenfassen } from '../_shared/anfragen.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -210,7 +210,7 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
 
   const { data: todayRequests } = await supabase
     .from('screen_time_requests')
-    .select('requested_minutes, status')
+    .select('requested_minutes, status, abmachung_id')
     .eq('child_id', childId)
     .gte('created_at', todayStartIso)
     .lt('created_at', todayEndIso);
@@ -286,7 +286,7 @@ async function createScreenTimeRequest(supabase: any, childId: string, body: Rec
   const achievementMinutes = (todayAchievements?.reduce((sum: number, ua: any) =>
     sum + (ua.achievements_template?.reward_minutes || 0), 0) || 0) + reiseBonusMinuten + adventMinuten;
 
-  const rawEarnedMinutes = sessionMinutes + achievementMinutes;
+  const rawEarnedMinutes = sessionMinutes + achievementMinutes + abgemachteMinuten(todayRequests ?? []);
   const cappedEarnedMinutes = Math.min(rawEarnedMinutes, dailyLimit);
   const canonicalAvailableMinutes = Math.max(0, cappedEarnedMinutes - totalClaimedToday);
   const serverEarnedMinutes = cappedEarnedMinutes;

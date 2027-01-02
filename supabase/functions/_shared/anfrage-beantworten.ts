@@ -63,8 +63,8 @@ export async function anfrageBeantworten(
   // Das andere Elternteil war einen Moment schneller
   if (!updatedRequest) return weg;
 
-  // Abgelehnt: vorgemerkte Minuten wieder freigeben
-  if (status === "denied") {
+  // Abgelehnt: vorgemerkte Minuten wieder freigeben (Abgemachtes hat keine erlernten Minuten vorgemerkt)
+  if (status === "denied" && !request.abmachung_id) {
     let minutesToRelease = request.requested_minutes;
 
     const { data: reservedMinutes } = await supabase

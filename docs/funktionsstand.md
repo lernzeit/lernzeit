@@ -44,6 +44,7 @@ Danach ändert das Kind nichts mehr an der Sperre; jede Änderung (Ausnahmen „
 |---|---|---|---|
 | 1 | Kind | Löst Aufgaben, verdient Minuten (richtige Aufgaben × Sekunden je Fach) | automatisch |
 | 2 | Kind | Tippt auf der Start- oder Bildschirmzeit-Seite **„{n} Min. anfragen“**, optional eine Nachricht, bestätigt mit **„{n} Min. anfragen“** (ab 5 Minuten) | manuell (Kind) |
+| 2a | Kind | Oder: meldet eine Abmachung der Eltern („20 Minuten lesen“) auf dem Kind-Start als **„Erledigt“**. Daraus wird eine normale Anfrage mit dem Namen der Aufgabe, je Aufgabe und Tag höchstens einmal, höchstens bis zum Tageslimit (ab der Ausgabe nach dem 02.01.2027) | manuell (Kind) |
 | 3 | System | Mitteilung an die Eltern (Push `screen_time_request_new`) | automatisch |
 | 3a | System | Nach 45 Minuten ohne Antwort eine einzige Erinnerung an die Eltern, 8 bis 20:30 Uhr, höchstens eine am Tag je Kind, abschaltbar unter **Konto → „An offene Anfragen erinnern“**. Beim Kind steht „Noch keine Antwort. Frag deine Eltern am besten direkt.“ (ab der Ausgabe nach dem 02.01.2027) | automatisch |
 | 4 | Elternteil | Auf **Heute → Anfragen** den Knopf **„Genehmigen“** (oder „Ablehnen“) | **manuell (Eltern)** |

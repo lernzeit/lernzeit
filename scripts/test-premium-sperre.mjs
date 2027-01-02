@@ -99,7 +99,7 @@ async function lauf(stand) {
     pruefe('Testphase: „Premium ansehen“ öffnet den Reiter „Abo“', await aboOffen());
     pruefe('Testphase: kein checkout_started durch den Hinweis', !ereignisse.some((e) => e.event_name === 'checkout_started'));
     const text = await page.locator('body').innerText();
-    pruefe('Reiter „Abo“: alle Vorteile aus der gemeinsamen Liste', VORTEILE.length === 6 && VORTEILE.every((v) => text.includes(v)));
+    pruefe('Reiter „Abo“: alle Vorteile aus der gemeinsamen Liste', VORTEILE.length === 7 && VORTEILE.every((v) => text.includes(v)));
     await page.getByText('Das ist in Premium enthalten').scrollIntoViewIfNeeded();
     await bild('abo');
   }

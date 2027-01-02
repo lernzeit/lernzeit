@@ -49,6 +49,7 @@ const Datenschutz = () => (
       <ul>
         <li>gelöste Aufgaben, Antworten, Lernfortschritt und Statistiken</li>
         <li>verdiente, angefragte und freigegebene Bildschirmzeit, Regeln der Eltern</li>
+        <li>eigene Aufgaben, die Eltern für ihr Kind anlegen (z. B. „20 Minuten lesen“), und wann das Kind sie als erledigt gemeldet hat</li>
         <li>
           bei der LernZeit-Handysperre auf dem iPhone: wie viele Minuten das Kind an einem Tag genutzt hat (nur die Summe
           je Tag, ohne Apps; nach 31 Tagen überschrieben), Extra-Zeit der Eltern und wann der Elterncode genutzt

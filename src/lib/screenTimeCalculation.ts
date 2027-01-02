@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { abgemachteMinuten } from '@/lib/anfragen';
 
 export interface TodayAchievementDetail {
   name: string;
@@ -104,7 +105,7 @@ export async function fetchTodayScreenTimeBreakdown(userId: string): Promise<Tod
       .order('earned_at', { ascending: false }),
     supabase
       .from('screen_time_requests')
-      .select('requested_minutes, status')
+      .select('requested_minutes, status, abmachung_id')
       .eq('child_id', userId)
       .gte('created_at', startIso)
       .lt('created_at', endIso),
@@ -201,7 +202,8 @@ export async function fetchTodayScreenTimeBreakdown(userId: string): Promise<Tod
     0,
   );
   const totalEarnedToday = cappedSessionMinutes + todayAchievementMinutes;
-  const availableMinutes = Math.max(0, totalEarnedToday - totalClaimedToday);
+  // Gleiche Rechnung im Server (screen-time-request)
+  const availableMinutes = Math.max(0, Math.min(totalEarnedToday + abgemachteMinuten(requestsRes.data || []), dailyLimit) - totalClaimedToday);
 
   return {
     todaySessionMinutes: cappedSessionMinutes,

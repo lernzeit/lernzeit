@@ -2602,6 +2602,9 @@ export type Database = {
       }
       screen_time_requests: {
         Row: {
+          abmachung_id: string | null
+          abmachung_tag: string | null
+          aufgabe: string | null
           child_id: string
           created_at: string
           earned_minutes: number
@@ -2617,6 +2620,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          abmachung_id?: string | null
+          abmachung_tag?: string | null
+          aufgabe?: string | null
           child_id: string
           created_at?: string
           earned_minutes: number
@@ -2631,6 +2637,9 @@ export type Database = {
           status?: string
         }
         Update: {
+          abmachung_id?: string | null
+          abmachung_tag?: string | null
+          aufgabe?: string | null
           child_id?: string
           created_at?: string
           earned_minutes?: number
@@ -3412,6 +3421,13 @@ export type Database = {
       }
     }
     Functions: {
+      abmachung_anlegen: {
+        Args: { p_kind: string; p_minuten: number; p_titel: string; p_wochentage?: number[] | null }
+        Returns: Json
+      }
+      abmachung_beenden: { Args: { p_id: string }; Returns: boolean }
+      abmachung_erledigt: { Args: { p_id: string }; Returns: Json }
+      abmachungen_des_kindes: { Args: { p_kind: string }; Returns: Json }
       admin_marketing_kanaele: {
         Args: { p_tage: number }
         Returns: {

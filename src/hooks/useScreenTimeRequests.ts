@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { toast } from 'sonner';
 import { triggerCelebrationConfetti } from '@/utils/confetti';
+import { ANFRAGEN_GEAENDERT } from '@/lib/abgemacht';
 
 export interface ScreenTimeRequest {
   id: string;
@@ -11,6 +12,9 @@ export interface ScreenTimeRequest {
   requested_minutes: number;
   earned_minutes: number;
   request_message?: string;
+  /** Abmachung, aus der die Anfrage entstand, und ihr Name zu diesem Zeitpunkt */
+  abmachung_id?: string | null;
+  aufgabe?: string | null;
   status: 'pending' | 'approved' | 'denied';
   parent_response?: string;
   created_at: string;
@@ -76,6 +80,7 @@ function shouldMergeChildRequests(a: ScreenTimeRequest, b: ScreenTimeRequest) {
   if (a.child_id !== b.child_id) return false;
   if (a.requested_minutes !== b.requested_minutes) return false;
   if ((a.request_message || '') !== (b.request_message || '')) return false;
+  if ((a.abmachung_id ?? null) !== (b.abmachung_id ?? null)) return false;
 
   const createdDiff = Math.abs(
     new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
@@ -289,6 +294,7 @@ export function useScreenTimeRequests(role: 'child' | 'parent'): UseScreenTimeRe
               body: { action: 'get_requests', role },
             });
 
+            window.dispatchEvent(new Event(ANFRAGEN_GEAENDERT));
             if (data?.requests) {
               const normalizedRequests = normalizeRequests(data.requests, role);
               if (role === 'child') {

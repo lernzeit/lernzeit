@@ -22,6 +22,7 @@ export const PREMIUM_VORTEILE = [
   'KI-Lernplan für Klassenarbeiten, auch aus Fotos',
   'Eigene Tageslimits und Freiminuten für jedes Kind',
   'Zeit pro richtiger Aufgabe je Fach festlegen',
+  'Beliebig viele Abmachungen („20 Minuten lesen“) statt einer',
   'Fächer ausblenden und Schwerpunkte setzen',
   'Lernanalyse mit Verlauf und Empfehlungen',
   'KI-Tutor: Dein Kind kann bei Fehlern nachfragen',
