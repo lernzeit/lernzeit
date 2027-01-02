@@ -20,7 +20,7 @@ serve(async (req) => {
     return json({ ok: true, von: stand.von, bis: stand.bis, begriffe: stand.daten.begriffe.length });
   } catch (e) {
     // Nur kurze eigene Kennungen, nie Antworten von Google oder Teile des Schluessels.
-    const grund = e instanceof Error && /^(anmeldung|google)_\d+$|^(keine_freigabe|speichern)$/.test(e.message) ? e.message : 'schluessel_ungueltig_oder_netz';
+    const grund = e instanceof Error && /^(anmeldung|google)_\d+$|^(keine_freigabe|speichern|schluessel_[a-z]+(_[a-z]+)?)$/.test(e.message) ? e.message : 'netz_oder_unbekannt';
     console.error('suchzahlen', grund);
     return json({ ok: false, grund }, 500);
   }

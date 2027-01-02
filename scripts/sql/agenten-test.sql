@@ -282,6 +282,8 @@ select test.gleich(public.agenten_wecken(), 0, 'Tagesgrenze');
 insert into net._http_response select anfrage, 401 from public.agenten_start where agent = 'social';
 select public.agenten_wecken();
 select test.gleich((select count(*)::int from public.agenten_vorschlaege where schluessel like 'hinweis:start-social-%'), 1, 'Abgelehntes Token wird gemeldet');
+insert into public.agenten_vorschlaege (agent, ausfuehrung, art, schluessel, titel, auftrag, status, entschieden_am) values ('kommentare', 'kommentare', 'auftrag', 'eigen:pc', 'Am PC erledigen', 'Bitte erledigen.', 'freigegeben', now() - interval '1 hour');
+select test.gleich(public.agenten_wecken(), 0, 'Grenze 0: Kommentare startet nie sofort');
 set role authenticated;
 select test.scheitert($$select public.agenten_wecken()$$, '42501', 'Wecken nicht ueber die App');
 select test.scheitert($$select * from public.agenten_start$$, '42501', 'Starttabelle gesperrt');
