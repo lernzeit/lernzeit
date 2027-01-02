@@ -5,6 +5,8 @@ export interface Anfrage {
   parent_id: string;
   requested_minutes: number;
   request_message?: string | null;
+  /** gesetzt, wenn die Anfrage aus einer Abmachung entstand */
+  abmachung_id?: string | null;
   status: string;
   created_at: string;
 }
@@ -24,6 +26,7 @@ export function zusammenfassen<A extends Anfrage>(anfragen: A[], eltern: string)
     const gruppe = gruppen.find((g) =>
       g[0].child_id === a.child_id && g[0].requested_minutes === a.requested_minutes &&
       (g[0].request_message ?? '') === (a.request_message ?? '') &&
+      (g[0].abmachung_id ?? null) === (a.abmachung_id ?? null) &&
       Math.abs(zeit(g[0]) - zeit(a)) <= ZWILLING_MS && !g.some((b) => b.parent_id === a.parent_id));
     if (gruppe) gruppe.push(a);
     else gruppen.push([a]);
@@ -35,4 +38,13 @@ export function zusammenfassen<A extends Anfrage>(anfragen: A[], eltern: string)
     const wahl = offen.length ? offen : g;
     return wahl.find((a) => a.parent_id === eltern) ?? wahl[0];
   });
+}
+
+/**
+ * Minuten aus heute erledigten Abmachungen („20 Minuten lesen“, offen oder genehmigt). Sie kommen zu den erlernten dazu, weil
+ * dieselbe Anfrage sie wieder abzieht: Abgemachtes belegt die Tagesobergrenze, nimmt aber nichts von der erlernten Zeit weg.
+ */
+export function abgemachteMinuten(heute: { requested_minutes?: number | null; status?: string | null; abmachung_id?: string | null }[]): number {
+  return heute.filter((a) => a.abmachung_id && (a.status === 'pending' || a.status === 'approved'))
+    .reduce((summe, a) => summe + (Number(a.requested_minutes) || 0), 0);
 }

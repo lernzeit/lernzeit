@@ -12,3 +12,18 @@ export const STRIPE_YEARLY_PRICE_ID = 'price_1Ts2FAH54M7FMLTcrmJ1dKWi';
 // Stripe, gehoert er hier mit geaendert.
 export const STRIPE_MONTHLY_PRICE_LABEL = '2,99 €';
 export const STRIPE_YEARLY_PRICE_LABEL = '29,99 €';
+
+/**
+ * Was Premium enthält: die eine Liste für den Reiter „Abo“, das Kauffenster
+ * und das Willkommensfenster. Nur nennen, was ohne Premium wirklich gesperrt
+ * ist. Fächer und Klassenstufen sind kostenlos.
+ */
+export const PREMIUM_VORTEILE = [
+  'KI-Lernplan für Klassenarbeiten, auch aus Fotos',
+  'Eigene Tageslimits und Freiminuten für jedes Kind',
+  'Zeit pro richtiger Aufgabe je Fach festlegen',
+  'Beliebig viele Abmachungen („20 Minuten lesen“) statt einer',
+  'Fächer ausblenden und Schwerpunkte setzen',
+  'Lernanalyse mit Verlauf und Empfehlungen',
+  'KI-Tutor: Dein Kind kann bei Fehlern nachfragen',
+] as const;

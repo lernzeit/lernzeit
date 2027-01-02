@@ -13,7 +13,7 @@ Versionsnummer (Wunsch des Betreibers, 24.10.2026): Sobald es heißt „wir arbe
 setzt Claude die Version selbst hoch – iOS `IOS_MARKETING_VERSION` in `codemagic.yaml` (Apple nimmt keine
 Builds für eine schon freigegebene Version an). Schema: Fehlerbehebung/kleine Änderungen = dritte Stelle
 (2.1.0 → 2.1.1), neue Funktionen = zweite Stelle (2.1.x → 2.2.0), großer Umbau = erste Stelle. Stand:
-iOS 2.2.0 (29.10.2026, neue Funktion Knöpfe an Mitteilungen; 2.1.1 von Apple freigegeben). Android (`versionCode`/`versionName` in `android/app/build.gradle`, zuletzt 19 / 2.1.1, gebaut 24.10.2026 beim Betreiber, im Repo noch 18 / 2.0.1)
+iOS 2.3.0 (Ausgabe Januar 2027, Texte `docs/store-texte-2.3.0.md`; davor 2.2.0 vom 29.10.2026). Android (`versionCode`/`versionName` in `android/app/build.gradle`, zuletzt 19 / 2.1.1, gebaut 24.10.2026 beim Betreiber, im Repo noch 18 / 2.0.1)
 nur nach Rücksprache ändern – `android/` fasst Claude sonst nicht an.
 
 Folgen daraus:
@@ -101,6 +101,26 @@ Supabase-Secrets gelöscht werden.
   und nur nach § 7 Abs. 3 zulässig: Es bekommen sie nur Konten, die bei der Registrierung `NachfrageHinweis` gesehen haben (Metadatum `nachfrage_hinweis`),
   nie Kinder, höchstens zehn am Tag, Schalter „Abwanderung“. Wird der Hinweistext geändert, Datum in `NACHFRAGE_HINWEIS` und Datenschutz mitziehen.
   Auswahl `nachfrage_auswahl()`, Stufen `eltern_stufen()`, Protokoll `nachfrage_versand`.
+
+## Kind verbinden (Stand 31.12.2026)
+
+- Elternkonto ohne Kind sieht zuerst „Wo lernt dein Kind?“ (`parent/KindVerbinden.tsx`, `lib/kindVerbinden.ts`), nicht mehr die vier Erklärseiten
+  (die stehen unter Konto → Hilfe). Einwilligung (`consent_given_at`) vor jedem Code, verknüpft wird nur über `claim_invitation_code`.
+  „Auf diesem Gerät“: Das neue Kinderkonto löst den Code in einem zweiten Client selbst ein; „übergeben“ tauscht die Sitzung und lädt neu.
+- „Später“ blendet den Schritt 24 Stunden aus, die Karte auf „Heute“ öffnet ihn wieder. Ereignis `verbinden_weg` (eigenes_geraet, dieses_geraet, spaeter).
+- Einladung geteilt (`invitation_codes.geteilt_am`, RPC `einladung_geteilt`), nach 24 Stunden nicht eingelöst: ein Push, einmal je Elternteil,
+  8–20 Uhr, statt der Erinnerungen nach 24/72 Stunden. Regeln `_shared/einladung-erinnerung.ts`, gemerkt als Stufe 3 in `parent_link_reminders`.
+- Test: `npm run build && npm run test:kind-verbinden`. SQL: `scripts/test-einladung.sh`.
+
+## Proberunde vor der Registrierung (Stand 02.01.2027)
+
+- App-Start ohne Konto: „Erste Runde ausprobieren“ und „Ich habe schon ein Konto“; auf der Website steht die Proberunde vor „Kostenlos registrieren“.
+  Klasse antippen startet fünf Aufgaben (`GradeSelector`, Mathe oder Deutsch), Ende in `GameCompletionScreen`, danach `AuthForm` mit `vorgabe`
+  (Rolle, Klasse). Nichts wird gutgeschrieben („Das wären …“, `lib/proberunde.ts`).
+- Ohne KI und ohne Netz: Vorrat fest in `data/demoMathe.ts` und `demoDeutsch.ts`, je Klasse und Fach mindestens 12. Im `demoMode` kein Serveraufruf außer den
+  Ereignissen `demo_started` (position app_start/hero), `demo_question_answered`, `demo_beendet`, `demo_konto`. Die RPC `get_demo_questions` nutzen nur noch alte Stände.
+- Niemand prüft nach: Getippt wird nur, was genau eine richtige Schreibweise hat. Neue Mathe-Formulierung = Rechenweg im Test ergänzen.
+  Test: `npm run build && npm run test:proberunde` (`NUR_VORRAT=1` nur die Aufgaben).
 
 ## Messung der Website (Stand 04.10.2026)
 
@@ -303,6 +323,8 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   (`nativeOAuth.ts`, 30.12.2026); Zugangsdaten in `de.lernzeit.app://`-Adressen nimmt die App nicht an.
 - Schalter in `config/google.ts` (Web, iOS-Client-ID, Android); aus = bisheriger Weg. Einrichtung
   in Google Cloud/Supabase: `docs/google-anmeldung.md`. Kein eigenes Budget für eine Supabase-Domain.
+- Rolle nach Google/Apple (02.01.2027): `AuthForm` merkt sie eine Stunde (`lib/gewaehlteRolle.ts`), `GoogleRoleSelection` wählt sie vor; ohne
+  gemerkte Rolle und ohne Klasse (gemerkt nur, wenn selbst gewählt) ist „Weiter“ gesperrt, nie ein Standardwert. Test: `npm run build && npm run test:rollenwahl`.
 - Im Facebook-/Instagram-Browser sperrt Google jede Anmeldung, Apple verlangt Passwort und Zwei-Faktor-Code.
   Registrieren dort (23.10.2026, `InDerAppRegistrieren` in `AuthForm`): ganz oben „In der App registrieren“ (iPhone
   App Store, Android Google Play mit `utm_source=meta_iab`, Stelle `anmeldung_iab`), darunter E-Mail, Apple zuletzt;
@@ -424,6 +446,9 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   SMIL per `beginElement`), startet erst sichtbar, bei „Bewegung reduzieren“ sofort fertig. Ersetzt die Kästchen.
   Den Pinsel hält er in der Hand: `Klecksi`-Prop `pinsel` (Arm in Körperfarbe ohne Rand, schwingt per CSS
   `klecksi-malen`). Website-Bild `rundenende` zeigt ihn beim zweiten Feld (Attrappe trägt die Felder ein).
+- Lerntage in Folge zählt nur die Datenbank: `lerntage_in_folge()` (02.01.2027), genutzt von Kind, Eltern (`ladeLerntage`), Erfolgen und `send-push`.
+  Nie Runden laden und darin Tage zählen: 400 Runden reichen bei 20 am Tag nur 20 Tage zurück (74 Lerntage, Anzeige 19). `lerntage_absichern` trägt den
+  gerechneten Wert in `user_streak_states` ein, damit stimmen auch ältere Apps. Tests: `scripts/test-lerntage.sh`, `npm run build && npm run test:streak`.
 - Berichtigung: Runde aus `review_queue` (`useBerichtigung`, LearningGame `mode='berichtigung'`),
   richtig = `is_retired`. Supabase-Anfragen ohne `await`/`.then()` werden nie abgeschickt.
 - DELETE über das Supabase-MCP wartet auf Bestätigung und läuft in eine Zeitüberschreitung.
@@ -452,6 +477,22 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   bekommt für diese Aufgabe keine Zeit, auch wenn sie richtig ist; kein Sticker/kein „alles richtig“-Bonus
   in der Runde (`lib/appVerlassen.ts`, `LearningGame`, `GameCompletionScreen`, Test in `npm run test:reise`).
 
+## Kinderkonto aus Versehen (Stand 02.01.2027)
+
+- Karte „Bist du ein Elternteil?“ oben auf dem Kind-Start (`child/ElternteilFrage.tsx`), nur wenn `rolle_frage_zeigen()` es sagt: nie gelernt, nie
+  verbunden, echte E-Mail-Adresse. „Ja“ → `rolle_zu_eltern()` (Testphase neu, 28 Tage), „Nein“ → Metadatum `rolle_bestaetigt`, Karte kommt nie wieder.
+- Danach zeigt das Eltern-Dashboard einmal `NachfrageHinweis` (`parent/RolleKorrigiertHinweis.tsx`); erst „Verstanden“ setzt `nachfrage_hinweis`.
+  Ereignis `rolle_korrigiert`. Tests: `scripts/test-rolle-zu-eltern.sh`, `npm run build && npm run test:elternteil-frage`.
+
+## Abgemacht: eigene Aufgaben der Eltern (Stand 02.01.2027)
+
+- Eltern → Kinder → Kind → „Abgemacht“ (`parent/AbgemachtEinstellung.tsx`), beim Kind unter den Lernplänen (`child/AbgemachtListe.tsx`, höchstens drei
+  offene). „Erledigt“ legt eine normale Anfrage an (`screen_time_requests.abmachung_id`, `aufgabe`), Eltern genehmigen von Hand. Nur Lernen, keine
+  Hausarbeit, keine Fotos, Punkte oder Strafen. Kostenlos eine laufende je Kind, mit Premium eines Elternteils beliebig viele.
+- Tabelle `kind_abmachungen` ohne Rechte für die App, alles über `abmachung_*`/`abmachungen_des_kindes` (Migration `20270102150000`). Die Minuten belegen
+  das Tageslimit, nehmen aber nichts von der erlernten Zeit weg (`abgemachteMinuten()` in `anfragen.ts`, App und Server). Lernrunden, Lerntage, Tinte
+  und Reise bleiben unberührt. Tests: `scripts/test-abgemacht.sh`, `npm run build && npm run test:abgemacht`.
+
 ## Vorlesen mit KI-Stimme (Stand 20.10.2026)
 
 - Bis Klasse 4: Knopf „Vorlesen“ an der Aufgabe (mit Antworten) und an der Erklärung (`LearningGame`,
@@ -475,6 +516,23 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   Muster, die das Kind zuletzt hatte (Signatur ohne Zahlen), werden übersprungen. Der Prompt nennt die jüngsten 8 statt
   der ältesten 8 gestellten Fragen. Die App merkt sich 300 statt 100 Fragen je Klasse/Fach und schickt die letzten 150
   (wirkt erst mit dem nächsten App-Build).
+
+## Stoff nach Lernstand (Stand 02.01.2027)
+
+- `ai-question-generator` nimmt die Quote der letzten 30 Aufgaben je Kind und Fach aus `game_sessions` (ab 15 Aufgaben, `lernquote.ts`, wortgleich in
+  `src/lib/` und `_shared/`): Anteil Vorklasse unter 40 % mindestens 85 %, unter 60 % mindestens 60 %, bis 74 % mindestens 40 %, ab 75 % nur der
+  Monatswert (`vorklassenAnteil` in `school-year.ts`). Klasse 1 und erstes Jahr eines Fachs: unter 60 % leichte Aufgaben. Nie bei Lernplänen.
+  Grundlagen-Aufgaben folgen dann auch der Stoff-Klasse. Das Kind erfährt nichts, Eltern lesen „Übt gerade auch Stoff aus Klasse X.“ (Lernanalyse).
+- App: Die Runde wartet höchstens 3 s auf die gespeicherte Stufe (vorher startete sie immer mit 0,5). Allererste Runde im Fach: leicht, leicht, mittel,
+  mittel, leicht. Test: `npm run build && npm run test:schwierigkeit`.
+
+## Erinnerung an offene Anfragen (Stand 02.01.2027)
+
+- Cron `anfragen-erinnern` (alle 15 Min.) → send-push `anfragen_erinnern` → SQL `anfragen_erinnern()` wählt aus und vermerkt `screen_time_requests.erinnert_am`
+  im selben Schritt: offen, 45–120 Min. alt, 8–20:30 Uhr Berlin, einmal je Anfrage, höchstens einmal am Tag je Kind. Gleiche Knöpfe wie die erste
+  Mitteilung, keine E-Mail. `erinnert_am` = 1970 heißt: Anfrage von vor der Einführung. Abschalten: `profiles.anfrage_erinnerung` (`NotificationSettings`).
+- Kind: nach 45 Min. „Noch keine Antwort …“ (`lib/anfrageWartet.ts`, gleiche Grenze halten). Test: `scripts/test-anfrage-erinnern.sh`,
+  `npm run build && npm run test:anfrage-erinnerung`.
 
 ## Meldungen und App Review (Stand 17.10.2026)
 

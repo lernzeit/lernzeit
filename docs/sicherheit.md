@@ -20,7 +20,7 @@ Jeder mit einem Konto kann die Tabellen direkt ansprechen, auch ohne die App. Wa
 | `idee_absichern`, `kommentar_absichern`, `feedback_absichern` | Forum, Feedback | Verstecken nur durch Admins, Zeitstempel vom Server |
 | `messereignis_absichern`, `werbezuordnung_absichern` | `analytics_events`, `ad_attribution` | Größe; Zeitstempel und Löschfrist vom Server |
 
-- `screen_time_requests` schreibt nur noch der Server (`screen-time-request`, `anfrage_anlegen`), `user_earned_minutes` legt die App an, ändert
+- `screen_time_requests` schreibt nur noch der Server (`screen-time-request`, `anfrage_anlegen`, `abmachung_erledigt`), `user_earned_minutes` legt die App an, ändert
   sie aber nicht.
 - **Neue Tabelle:** RLS einschalten. Supabase gibt `anon` und `authenticated` in diesem Projekt weiterhin alle Rechte, also in der Migration
   `revoke all … from anon, authenticated` und nur Nötiges mit `grant` geben. Bezug zu einer Person immer als Fremdschlüssel mit
@@ -36,7 +36,9 @@ Jeder mit einem Konto kann die Tabellen direkt ansprechen, auch ohne die App. Wa
   `anfragen.ts` (wortgleich in `src/lib/` und `_shared/`) macht daraus eine.
 - Kommt ein Elternteil dazu, erfahren es die bisherigen (Mitteilung, sonst E-Mail). Unter Kind → Konto „Verbundene Eltern“ kann das länger
   verbundene das neuere trennen, nie umgekehrt (`eltern_des_kindes`, `elternteil_trennen`).
-- Die Rolle „Kind“/„Elternteil“ steht fest, sobald eine Verknüpfung besteht.
+- Die Rolle „Kind“/„Elternteil“ steht fest, sobald eine Verknüpfung besteht. Einzige Ausnahme: Ein unbenutztes Kinderkonto (nie gelernt, nie
+  verbunden, echte E-Mail-Adresse) kann sich einmal selbst zum Elternkonto machen (`rolle_zu_eltern()`, Regel `rolle_wechsel_erlaubt()`; der
+  Trigger `enforce_profile_role` prüft sie noch einmal). Von Eltern zu Kind nie.
 - Konto löschen: Alles hängt am Konto und geht mit. `{ kinder: true }` löscht auch Kinder, die sonst kein Elternteil mehr hätten; die App fragt.
   Läuft bei Stripe etwas schief, bricht das Löschen ab. Bleibt ein Elternteil, bekommt es Regeln, Fächer und Lernpläne.
 
@@ -94,6 +96,8 @@ Regeln-Seite alle Regeln mit Vorgaben, Kinder sahen „nicht verbunden“ und za
 | `npm run test:analytics`, `test:werbemessung` | nichts ohne Einwilligung, nichts von Kindern, Notaus |
 | `npm run test:passwort-link`, `test:premium-sperre`, `test:antwort-sperre` | Anmeldung, Sperre, Antwort nach Abgabe |
 | `npm run test:hosting -- <adresse>` | Kopfzeilen, gesperrte Dateien, 404 |
+| `scripts/test-rolle-zu-eltern.sh` | Wechsel vom Kinder- zum Elternkonto: wer darf, wer nicht (lokales PostgreSQL 16) |
+| `scripts/test-abgemacht.sh` | Abmachungen: Rechte, je Tag einmal, Tagesobergrenze, Premium (lokales PostgreSQL 16) |
 | `scripts/test-agenten.sh` | Rechte der Agenten-Funktionen (lokales PostgreSQL 16) |
 
 Browser-Tests brauchen den Build und `CHROMIUM=/opt/pw-browsers/chromium`. Die Datenbank lässt sich lokal aus allen Migrationen aufbauen

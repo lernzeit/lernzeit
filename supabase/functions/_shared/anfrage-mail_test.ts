@@ -8,6 +8,9 @@ Deno.test('Anfrage-Mail: Name sicher eingesetzt, Link zur Anfrage, Nachricht nur
   assertStringIncludes(mail.html, 'href="https://lernzeit.app?action=approve_request&amp;request_id=abc-1"');
   assertStringIncludes(mail.html, 'Dazu gibt es eine Nachricht.');
   assert(!anfrageMail({ kindName: 'Mia', minuten: 5, mitNachricht: false, anfrageId: 'x' }).html.includes('Nachricht'));
+  const abgemacht = anfrageMail({ kindName: 'Mia', minuten: 15, mitNachricht: false, anfrageId: 'x', aufgabe: '20 Minuten <i>lesen</i>' }).html;
+  assertStringIncludes(abgemacht, 'hat „20 Minuten &lt;i&gt;lesen&lt;/i&gt;“ als erledigt gemeldet');
+  assert(!abgemacht.includes('fleißig gelernt'));
 });
 
 Deno.test('Neues Elternteil: Namen sicher eingesetzt, ohne Namen lesbar', () => {

@@ -29,7 +29,7 @@ interface OnboardingNextStepCardProps {
   parentId: string;
   linkedChildren: LinkedChild[];
   activeCodes: ActiveCode[];
-  /** Erstellt einen neuen Einladungscode (öffnet den Bereich „Kind einladen“). */
+  /** Öffnet „Wo lernt dein Kind?“ (KindVerbinden). */
   onCreateCode: () => void;
   /** Springt zum Bereich mit dem sichtbaren Code. */
   onShowCode: () => void;
@@ -158,13 +158,13 @@ export function OnboardingNextStepCard({
           <div className="min-w-0 flex-1">
             {step === 1 && (
               <>
-                <p className="font-bold text-base">Schritt 1 von 3: Kinderprofil anlegen</p>
+                <p className="font-bold text-base">Schritt 1 von 3: Kind verbinden</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Lege für jedes Kind ein Profil mit Name und Klassenstufe an. Danach bekommst du einen Einladungslink.
+                  Schick deinem Kind eine Einladung, oder leg sein Konto gleich hier an.
                 </p>
                 <Button size="sm" className="mt-3" onClick={onCreateCode}>
                   <UserPlus className="h-4 w-4 mr-2" />
-                  Kinderprofil anlegen
+                  Kind verbinden
                 </Button>
               </>
             )}

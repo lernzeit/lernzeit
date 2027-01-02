@@ -82,11 +82,3 @@ export function describeSecondsPerTask(settings: SecondsPerTask): string {
   }
   return `${sekunden} Sekunden pro richtiger Aufgabe`;
 }
-
-/** Der Standard, wie er ohne Premium gilt — als fertiger Satzteil. */
-export function describeStandard(): string {
-  return `${describeSecondsPerTask({})}, ${describeDailyLimits({
-    weekday_max_minutes: DEFAULT_WEEKDAY_MAX_MINUTES,
-    weekend_max_minutes: DEFAULT_WEEKEND_MAX_MINUTES,
-  })}`;
-}

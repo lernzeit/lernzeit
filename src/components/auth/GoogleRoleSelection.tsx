@@ -9,16 +9,24 @@ import { Shield, Heart, GraduationCap, Loader2, Sparkles, Check } from 'lucide-r
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/hooks/use-toast';
 import { validateReferralCode, REFERRAL_CODE_HINT } from '@/utils/referralCode';
+import { gemerkteWahl, merkeRolle, type Rolle } from '@/lib/gewaehlteRolle';
 import { NACHFRAGE_HINWEIS, NachfrageHinweis } from '@/components/auth/NachfrageHinweis';
 
 interface GoogleRoleSelectionProps {
   userId: string;
+  /** google oder apple, nur für die Messung */
+  anbieter: string;
   onComplete: (role: string, grade?: number) => void;
 }
 
-export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionProps) {
-  const [role, setRole] = useState<'parent' | 'child'>('child');
-  const [grade, setGrade] = useState<number>(1);
+export function GoogleRoleSelection({ userId, anbieter, onComplete }: GoogleRoleSelectionProps) {
+  // Vorausgewählt ist nur, was vor Google/Apple angetippt wurde. Sonst nichts: Mit „Kind, Klasse 1“ als Standard
+  // landeten Eltern, die nur „Weiter“ tippten, in einem Kinderkonto.
+  const [wahl] = useState(() => gemerkteWahl());
+  const vorgabe = wahl?.rolle ?? null;
+  const [role, setRole] = useState<Rolle | null>(vorgabe);
+  const [grade, setGrade] = useState<number | null>(wahl?.klasse ?? null);
+  const fehlt = role === null ? 'Bitte wähle, wer du bist.' : role === 'child' && grade === null ? 'Bitte wähle deine Klasse.' : null;
   const [referralCode, setReferralCode] = useState<string>(() => {
     try {
       const stored = localStorage.getItem('lernzeit_referral_code');
@@ -33,6 +41,7 @@ export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionP
   const { toast } = useToast();
 
   const handleSubmit = async () => {
+    if (role === null || fehlt) return;
     setSaving(true);
     try {
       const updateData: any = {
@@ -91,9 +100,13 @@ export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionP
       }
 
       localStorage.setItem(`lernzeit_role_confirmed_${userId}`, 'true');
+      merkeRolle(null);
+      trackFireAndForget('sign_up_step', {
+        schritt: 'rolle_gewaehlt', rolle: role, anbieter, uebernommen: vorgabe === role ? 'ja' : 'nein',
+      });
       // Anmeldung mit Google/Apple: erst hier steht die Rolle fest („sign_up_completed“ gab es auf diesem Weg nicht)
       trackFireAndForget('sign_up_completed', { role, method: 'oauth' });
-      onComplete(role, role === 'child' ? grade : undefined);
+      onComplete(role, role === 'child' ? grade ?? undefined : undefined);
     } catch (error: any) {
       toast({
         title: 'Fehler',
@@ -110,13 +123,13 @@ export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionP
       <Card className="w-full max-w-md shadow-card">
         <CardContent className="p-6 space-y-6">
           <div className="text-center space-y-2">
-            <h2 className="text-2xl font-bold text-foreground">Willkommen bei LernZeit!</h2>
-            <p className="text-muted-foreground">Bitte wähle deine Rolle, um fortzufahren.</p>
+            <h2 className="text-2xl font-bold text-foreground">Wer nutzt dieses Konto?</h2>
           </div>
 
           <RadioGroup
-            value={role}
-            onValueChange={(v) => setRole(v as 'parent' | 'child')}
+            value={role ?? ''}
+            onValueChange={(v) => setRole(v as Rolle)}
+            aria-label="Wer nutzt dieses Konto?"
             className="space-y-3"
           >
             <div
@@ -182,6 +195,8 @@ export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionP
                     variant={grade === g ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => setGrade(g)}
+                    aria-label={`Klasse ${g}`}
+                    aria-pressed={grade === g}
                     className="text-sm"
                   >
                     {g}
@@ -229,21 +244,25 @@ export function GoogleRoleSelection({ userId, onComplete }: GoogleRoleSelectionP
 
           {role === 'parent' && <NachfrageHinweis />}
 
-          <Button
-            onClick={handleSubmit}
-            disabled={saving}
-            className="w-full"
-            size="lg"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Speichern...
-              </>
-            ) : (
-              'Weiter'
-            )}
-          </Button>
+          <div className="space-y-2">
+            <Button
+              onClick={handleSubmit}
+              disabled={saving || fehlt !== null}
+              aria-describedby={fehlt ? 'rolle-fehlt' : undefined}
+              className="w-full"
+              size="lg"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Speichern...
+                </>
+              ) : (
+                'Weiter'
+              )}
+            </Button>
+            {fehlt && <p id="rolle-fehlt" className="text-sm text-muted-foreground text-center">{fehlt}</p>}
+          </div>
         </CardContent>
       </Card>
     </div>

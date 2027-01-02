@@ -19,6 +19,8 @@ import { supabase } from '@/lib/supabase';
 import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { useToast } from '@/hooks/use-toast';
 import { useSubscription } from '@/hooks/useSubscription';
+import { RolleKorrigiertHinweis } from '@/components/parent/RolleKorrigiertHinweis';
+import { AbgemachtEinstellung } from '@/components/parent/AbgemachtEinstellung';
 import { usePremium } from '@/hooks/usePremium';
 import { getActivePlatform } from '@/services/revenueCat';
 import { Capacitor } from '@capacitor/core';
@@ -27,12 +29,13 @@ import {
   STRIPE_YEARLY_PRICE_ID,
   STRIPE_MONTHLY_PRICE_LABEL,
   STRIPE_YEARLY_PRICE_LABEL,
+  PREMIUM_VORTEILE,
 } from '@/config/pricing';
 import { track, trackFireAndForget } from '@/lib/analytics';
 import { 
   RefreshCw, Users, Smartphone, Plus, Copy, Trash2, Key, User,
   GraduationCap, Settings, BarChart3, Loader2, Crown, Check,
-  AlertTriangle, Clock, Sparkles, CheckCircle, Droplet, ChevronDown, ChevronLeft, ChevronRight, LogOut, Download, Apple, Gift, Share2
+  AlertTriangle, CircleHelp, Clock, Sparkles, CheckCircle, Droplet, ChevronDown, ChevronLeft, ChevronRight, LogOut, Download, Apple, Gift, Share2
 } from 'lucide-react';
 import { ChildLearningAnalysis } from '@/components/ChildLearningAnalysis';
 import { HandyzeitUebersicht } from '@/components/parent/HandyzeitUebersicht';
@@ -58,6 +61,8 @@ import { openStripeUrl } from '@/utils/checkoutRedirect';
 import { OnboardingNextStepCard } from '@/components/parent/OnboardingNextStepCard';
 import { AbwanderungNachfrage } from '@/components/parent/AbwanderungUmfrage';
 import { shareInviteLink, buildInviteLink } from '@/lib/inviteLink';
+import { KindVerbinden } from '@/components/parent/KindVerbinden';
+import { OnboardingTutorial } from '@/components/OnboardingTutorial';
 
 // Farbiger Drachen (Kite) im Stil des Google Family Link Logos.
 // Vier Quadranten in den Google-Markenfarben + dunkle Schnur.
@@ -132,10 +137,11 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
   const [newCodeLoading, setNewCodeLoading] = useState(false);
   const [openChildren, setOpenChildren] = useState<Set<string>>(new Set());
   const [kindDetail, setKindDetail] = useState<string | null>(null);
-  const [kindBereich, setKindBereich] = useState<'uebersicht' | 'regeln' | 'lernplan' | 'konto'>('uebersicht');
+  const [kindBereich, setKindBereich] = useState<'uebersicht' | 'regeln' | 'abgemacht' | 'lernplan' | 'konto'>('uebersicht');
   const [requestsRefreshTrigger, setRequestsRefreshTrigger] = useState(0);
   const [familyLinkInstallOpen, setFamilyLinkInstallOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [hilfeOffen, setHilfeOffen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
   const { shouldShow: ratingShouldShow, dismiss: ratingDismiss } = useRatingPrompt(userId, 'parent');
 
@@ -505,7 +511,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
     }
   }, [totalPendingRequests]);
 
-  // Derselbe Einladungsablauf wird im Einstieg und im Kinder-Reiter verwendet.
+  // Einladen im Reiter „Kinder“. Eltern ohne Kind sehen vorher KindVerbinden („Wo lernt dein Kind?“).
   const invitationSection = (
           <Card ref={inviteRef}>
             <CardHeader className="pb-3">
@@ -593,6 +599,8 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
     setKindDetail(null);
     window.scrollTo({ top: 0 });
   };
+  /** Von jeder Premium-Sperre und vom Testphasen-Hinweis: erst Preis und Auswahl zeigen, nicht gleich zur Zahlung */
+  const zumAbo = () => reiterWechseln('subscription');
   const navKlasse =
     'flex h-auto flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none';
 
@@ -615,7 +623,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
         </div>
         <button
           type="button"
-          onClick={() => setActiveTab('konto')}
+          onClick={() => { if (showFocusedEntry) deferParentEntry(); setActiveTab('konto'); }}
           aria-label="Konto"
           className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-base font-extrabold text-primary ring-1 ring-inset ring-primary/15 transition-colors hover:bg-primary/15"
         >
@@ -623,36 +631,21 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
         </button>
       </div>
 
+      <RolleKorrigiertHinweis userId={userId} />
+
       {!familyReady ? (
         <div role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           <span>Familiendaten werden geladen …</span>
         </div>
       ) : showFocusedEntry ? (
-        <section aria-labelledby="parent-entry-title" className="mx-auto w-full max-w-xl min-w-0 space-y-6 pt-2">
-          <div className="flex justify-end gap-1">
-            <Button variant="ghost" size="sm" onClick={() => { deferParentEntry(); setActiveTab('konto'); }}>
-              <Settings className="h-4 w-4" />
-              Konto
-            </Button>
-          </div>
-          <div className="space-y-4">
-            <h2 id="parent-entry-title" className="text-2xl font-bold break-words">
-              Lege jetzt das Profil deines Kindes an
-            </h2>
-            <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-              <li>Dein Kind meldet sich auf seinem eigenen Gerät an.</li>
-              <li>Es löst Aufgaben und sammelt Bildschirmzeit.</li>
-              <li>Es fragt Bildschirmzeit an, du gibst sie frei.</li>
-            </ul>
-          </div>
-          {invitationSection}
-          <div className="text-center">
-            <Button variant="link" className="text-muted-foreground" onClick={deferParentEntry}>
-              Später
-            </Button>
-          </div>
-        </section>
+        <KindVerbinden
+          parentId={userId}
+          offenerCode={activeCodes[0]?.code}
+          emailBestaetigt={emailVerified}
+          onSpaeter={deferParentEntry}
+          onFertig={async () => { await loadFamilyData(userId); deferParentEntry(); }}
+        />
       ) : (
       <Tabs ref={tabsRef} value={activeTab} onValueChange={reiterWechseln} className="space-y-6">
         {/* Navigation unten am Daumen */}
@@ -703,7 +696,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
             parentId={userId}
             linkedChildren={linkedChildren}
             activeCodes={activeCodes}
-            onCreateCode={goToInviteSection}
+            onCreateCode={() => setEntryDeferred({ userId, until: 0 })}
             onShowCode={goToInviteSection}
           />
 
@@ -716,14 +709,14 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
           />
 
 
-          {trialDaysLeft !== null && trialDaysLeft > 0 && !isPremium && (
+          {/* In der Testphase ist isPremium wahr (check-subscription: subscribed), deshalb isTrialing fragen */}
+          {isTrialing && !isPaidPremium && trialDaysLeft !== null && trialDaysLeft > 0 && (
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-primary/5 px-4 py-3">
               <p className="text-sm text-tinte">
                 <b>Testphase:</b> noch {trialDaysLeft} {trialDaysLeft === 1 ? 'Tag' : 'Tage'} alle Funktionen
               </p>
-              <Button size="sm" onClick={() => handleUpgrade('monthly')} disabled={checkoutLoading} className="shrink-0">
-                {checkoutLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Premium
+              <Button size="sm" onClick={zumAbo} className="shrink-0">
+                Premium ansehen
               </Button>
             </div>
           )}
@@ -793,6 +786,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
             const bereiche: { id: typeof kindBereich; text: string }[] = [
               { id: 'uebersicht', text: 'Übersicht' },
               { id: 'regeln', text: 'Regeln' },
+              { id: 'abgemacht', text: 'Abgemacht' },
               { id: 'lernplan', text: 'Lernplan' },
               { id: 'konto', text: 'Konto' },
             ];
@@ -811,7 +805,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                     <p className="text-sm text-muted-foreground">Klasse {child.grade}</p>
                   </div>
                 </div>
-                <div role="tablist" aria-label="Bereiche" className="grid grid-cols-4 rounded-full bg-muted p-1">
+                <div role="tablist" aria-label="Bereiche" className="flex rounded-full bg-muted p-1">
                   {bereiche.map((b) => (
                     <button
                       key={b.id}
@@ -819,7 +813,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                       role="tab"
                       aria-selected={kindBereich === b.id}
                       onClick={() => setKindBereich(b.id)}
-                      className={`rounded-full py-2 text-xs font-bold transition-colors sm:text-sm ${
+                      className={`flex-auto rounded-full px-1 py-2 text-xs font-bold transition-colors sm:text-sm ${
                         kindBereich === b.id ? 'bg-card text-tinte shadow-[0_1px_3px_hsl(var(--tinte)/0.15)]' : 'text-muted-foreground'
                       }`}
                     >
@@ -836,7 +830,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                       <li className="flex justify-between py-3"><span>Lerntage in Folge</span><b className="tabular text-tinte">{z?.streak ?? 0} {(z?.streak ?? 0) === 1 ? 'Tag' : 'Tage'}</b></li>
                     </ul>
                     <HandyzeitUebersicht childId={child.id} childName={child.name || 'Kind'} sperreFehlt={sperreFehlt(child.id)} />
-                    <ChildLearningAnalysis childId={child.id} childName={child.name || 'Kind'} childGrade={child.grade} onUpgrade={() => setActiveTab('subscription')} />
+                    <ChildLearningAnalysis childId={child.id} childName={child.name || 'Kind'} childGrade={child.grade} onUpgrade={zumAbo} />
                   </div>
                 )}
 
@@ -861,8 +855,13 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                       currentGrade={child.grade}
                       kindPlattform={childPlatforms[child.id] ?? null}
                       onSettingsChanged={() => loadFamilyData(userId)}
+                      onUpgrade={zumAbo}
                     />
                   </div>
+                )}
+
+                {kindBereich === 'abgemacht' && (
+                  <AbgemachtEinstellung key={child.id} childId={child.id} childName={child.name || 'Dein Kind'} onUpgrade={zumAbo} />
                 )}
 
                 {kindBereich === 'lernplan' && (
@@ -874,7 +873,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                         Premium
                       </span>
                     </h3>
-                    <LearningPlanGenerator userId={userId} linkedChildren={[child]} fixedChildId={child.id} />
+                    <LearningPlanGenerator userId={userId} linkedChildren={[child]} fixedChildId={child.id} onUpgrade={zumAbo} />
                   </section>
                 )}
 
@@ -1082,14 +1081,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                         <h3 className="text-lg font-extrabold">Das ist in Premium enthalten</h3>
                       </div>
                       <div className="grid sm:grid-cols-2 gap-3">
-                        {[
-                          'KI-Tutor für Erklärungen',
-                          'Individuelle Zeitlimits pro Fach',
-                          'Fächersichtbarkeit konfigurierbar',
-                          'Themen-Schwerpunkte setzen',
-                          'Erweiterte Lernanalyse',
-                          'Bonus je Aufgabe anpassen',
-                        ].map((feature) => (
+                        {PREMIUM_VORTEILE.map((feature) => (
                           <div key={feature} className="flex items-center gap-2 text-sm">
                             <Check className="w-4 h-4 text-primary shrink-0" />
                             <span>{feature}</span>
@@ -1168,6 +1160,16 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
+            </li>
+            <li>
+              <button type="button" onClick={() => setHilfeOffen(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                <CircleHelp className="h-5 w-5 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-tinte">Hilfe</span>
+                  <span className="block text-xs text-muted-foreground">So funktioniert LernZeit, in vier kurzen Seiten</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
             </li>
           </ul>
           <div className="space-y-6 pt-2">
@@ -1269,6 +1271,8 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
       </Tabs>
       )}
 
+
+      {hilfeOffen && <OnboardingTutorial role="parent" onComplete={() => setHilfeOffen(false)} />}
 
       {/* Family Link not installed dialog */}
       <Dialog open={familyLinkInstallOpen} onOpenChange={setFamilyLinkInstallOpen}>
@@ -1373,14 +1377,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
               Vielen Dank für dein Vertrauen. Als Premium-Mitglied hast du ab sofort alle Vorteile:
             </p>
             <ul className="space-y-2">
-              {[
-                'Alle Fächer & Klassenstufen freigeschaltet',
-                'KI-Tutor mit persönlichen Erklärungen',
-                'Individuelle Lernpläne für Klassenarbeiten',
-                'Premium-Belohnungen anpassen',
-                'Detaillierte Lernanalyse pro Kind',
-                'Prioritätssupport',
-              ].map((b) => (
+              {PREMIUM_VORTEILE.map((b) => (
                 <li key={b} className="flex items-start gap-2">
                   <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                   <span className="text-foreground/90">{b}</span>

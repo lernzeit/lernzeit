@@ -34,9 +34,8 @@ import { useDailyChallenge } from '@/hooks/useDailyChallenge';
 import { useReviewQueue, type ReviewItem } from '@/hooks/useReviewQueue';
 import { useBerichtigungsVorlader } from '@/hooks/useBerichtigung';
 import type { RundenBelohnung } from '@/lib/reise';
-import { useStreak } from '@/hooks/useStreak';
 import { useSeitenanfang, useTastaturOffen } from '@/hooks/useTastatur';
-import { berechneStreak, lokalerTag } from '@/lib/streak';
+import { ladeLerntage, lokalerTag } from '@/lib/streak';
 import { ADVENT_SCHWIERIGKEIT, type AdventErgebnis } from '@/lib/weihnachten';
 import { AdventAbschluss } from '@/components/child/AdventAbschluss';
 import { Klecksi } from '@/components/klecksi/Klecksi';
@@ -62,7 +61,9 @@ interface LearningGameProps {
   advent?: { tag: number; faecher: string[] };
   /** Adventskalender nicht geschafft: neue Runde fuer dasselbe Tuerchen */
   onNochmal?: () => void;
+  /** Proberunde ohne Konto: feste Aufgaben, kein Netz, nichts wird gespeichert */
   demoMode?: boolean;
+  onDemoKonto?: (rolle: 'parent' | 'child') => void;
 }
 
 interface GameStats {
@@ -76,6 +77,9 @@ interface GameStats {
 // Default seconds per correct answer by subject
 const DEFAULT_SECONDS_PER_TASK = 60;
 
+/** Allererste Runde in einem Fach: zwei leichte Aufgaben zuerst. */
+const ERSTE_RUNDE: ('easy' | 'medium' | 'hard')[] = ['easy', 'easy', 'medium', 'medium', 'easy'];
+
 export const LearningGame: React.FC<LearningGameProps> = ({
   grade,
   subject,
@@ -88,7 +92,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   berichtigung,
   advent,
   onNochmal,
-  demoMode = false
+  demoMode = false,
+  onDemoKonto,
 }) => {
   const { user, loading: isAuthLoading } = useAuth();
   const { saveSession, isSaving } = useGameSessionSaver();
@@ -106,14 +111,21 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     selectDifficultyForQuestion,
     generateDifficultySequence,
     isProfileLoaded,
+    bereit: schwierigkeitBereit,
+    ersteRunde,
     difficultyLevel,
   } = useAdaptiveDifficultySystem(subject, grade, user?.id || '');
 
   // Generate difficulty sequence once profile is loaded
   const adaptiveDifficultySequence = useMemo(() => {
+    if (!schwierigkeitBereit) return undefined;
+    // Allererste Runde in einem Fach: leicht anfangen, außer im Lernplan.
+    if (ersteRunde && mode === 'normal' && !topicHint) {
+      return Array.from({ length: totalQuestions }, (_, i) => ERSTE_RUNDE[i] ?? 'medium');
+    }
     if (!isProfileLoaded) return undefined;
     return generateDifficultySequence(totalQuestions);
-  }, [isProfileLoaded, generateDifficultySequence, totalQuestions]);
+  }, [schwierigkeitBereit, ersteRunde, mode, topicHint, isProfileLoaded, generateDifficultySequence, totalQuestions]);
 
   // Use preloader with adaptive difficulty sequence
   const istBerichtigung = mode === 'berichtigung';
@@ -133,7 +145,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     // on slower Chrome/WebView starts it can briefly report no user and would
     // otherwise load the bundled five-question demo set.
     demoMode,
-    enabled: !istBerichtigung && (demoMode || Boolean(user) || !isAuthLoading),
+    enabled: !istBerichtigung && (demoMode || ((Boolean(user) || !isAuthLoading) && (istAdvent || schwierigkeitBereit))),
   });
   // Berichtigung: die eigenen Fehler statt neuer Aufgaben (keine KI, kein Cache)
   const berichtigungsVorlader = useBerichtigungsVorlader(istBerichtigung ? berichtigung : undefined);
@@ -210,7 +222,6 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   const [showStreakAnimation, setShowStreakAnimation] = useState(false);
   const [newStreakValue, setNewStreakValue] = useState(0);
   const [dailyChallengeCompleted, setDailyChallengeCompleted] = useState(false);
-  const streakBeforeSession = useRef<number | null>(null);
   const isStreakRecovery = mode === 'streak_recovery';
   // Zeit gibt es nicht fuer die Rettungsrunde und nicht im Adventskalender
   const ohneZeit = isStreakRecovery || istAdvent;
@@ -227,17 +238,6 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   useEffect(() => {
     if (hasAnswered) setAntwortVerlauf((v) => (v[currentIndex] === isCorrect ? v : { ...v, [currentIndex]: isCorrect }));
   }, [hasAnswered, isCorrect, currentIndex]);
-
-  // Track streak before session starts
-  const { streak: currentStreak, inactiveDays: currentInactiveDays, loading: streakLoading } = useStreak(user?.id);
-  // Erst nach dem Laden merken. Vorher liefert useStreak seinen Startwert 0 —
-  // bis 30.09.2026 wurde genau der gemerkt, und nach jeder Runde stand der
-  // Streak auf 1 (0 + 1).
-  useEffect(() => {
-    if (streakBeforeSession.current === null && !streakLoading) {
-      streakBeforeSession.current = currentStreak;
-    }
-  }, [currentStreak, streakLoading]);
 
   // Save emoji feedback to question_feedback table
   const saveEmojiFeedback = (feedbackType: 'thumbs_up' | 'thumbs_down' | 'too_hard' | 'too_easy') => {
@@ -322,7 +322,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   // App verlassen, während die Aufgabe offen ist (z. B. um nachzuschlagen):
   // ab 5 Sekunden bringt diese Aufgabe keine Zeit (lib/appVerlassen.ts).
   useEffect(() => {
-    if (!question || hasAnswered || isInitialLoading || ohneZeit) return;
+    if (!question || hasAnswered || isInitialLoading || ohneZeit || demoMode) return;
     let wegAb: number | null = document.visibilityState === 'hidden' ? Date.now() : null;
     const wechsel = () => {
       if (document.visibilityState === 'hidden') {
@@ -337,7 +337,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     };
     document.addEventListener('visibilitychange', wechsel);
     return () => document.removeEventListener('visibilitychange', wechsel);
-  }, [question, hasAnswered, isInitialLoading, ohneZeit]);
+  }, [question, hasAnswered, isInitialLoading, ohneZeit, demoMode]);
 
   // Initialize answer state when question changes and scroll to top
   useEffect(() => {
@@ -588,7 +588,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     // solange richtig geantwortet wird. Die erste Stufe in validate-answer
     // rechnet ohne Modell nach.
     // Entscheidet in Französisch allein der Akzent, steht das Ergebnis schon fest.
-    if (!correct && hasUserInput && !nurAkzentFalsch) {
+    // Proberunde: geht ohne Netz, und die Antwort eines Gastes verlässt das Gerät nicht.
+    if (!correct && hasUserInput && !nurAkzentFalsch && !demoMode) {
       try {
         setIsValidatingAnswer(true);
         const { data, error } = await supabase.functions.invoke('validate-answer', {
@@ -859,7 +860,12 @@ export const LearningGame: React.FC<LearningGameProps> = ({
       // Game complete - show completion screen and save to DB
       pauseTimer(); // Make sure timer is paused
       setShowCompletionScreen(true);
-      
+
+      if (demoMode) {
+        trackFireAndForget('demo_beendet', { klasse: grade, richtig: score });
+        return;
+      }
+
       // Adventskalender: nur das Tuerchen pruefen, keine Runde speichern
       // (keine Zeit, Tinte, Reise, Erfolge, kein Streak)
       if (istAdvent) {
@@ -941,23 +947,18 @@ export const LearningGame: React.FC<LearningGameProps> = ({
           // hat an diesem Tag gelernt — auch wenn vieles daneben ging. Frueher
           // verlangte die Rettungssession drei richtige Antworten; genau das
           // hat Kinder an schwachen Tagen zusaetzlich bestraft.
-          const zuletztHeute = currentInactiveDays === 0;
-          const vorher = streakBeforeSession.current ?? 0;
-          const neuerStreak =
-            currentInactiveDays >= 3
-              ? 1                       // zu lange aus: neu anfangen
-              : zuletztHeute
-                ? Math.max(vorher, 1)   // heute schon gespielt: nicht doppelt zaehlen
-                : vorher + 1;             // erste Runde des Tages: einen hoch
+          // Gezählt wird in der Datenbank, nachdem die Runde gespeichert ist.
+          const lerntage = await ladeLerntage(user.id).catch(() => null);
+          if (lerntage) {
+            await supabase.from('user_streak_states').upsert({
+              user_id: user.id,
+              streak_value: lerntage.streak,
+              status: 'active',
+              last_activity_date: lerntage.letzterTag,
+              last_reactivated_at: new Date().toISOString(),
+            }, { onConflict: 'user_id' });
+          }
 
-          await supabase.from('user_streak_states').upsert({
-            user_id: user.id,
-            streak_value: neuerStreak,
-            status: 'active',
-            last_activity_date: lokalerTag(new Date()),
-            last_reactivated_at: new Date().toISOString(),
-          }, { onConflict: 'user_id' });
-          
           // Track ALL achievements after session is saved
           try {
             const { newAchievements: earned } = await trackAllAchievements({
@@ -998,28 +999,16 @@ export const LearningGame: React.FC<LearningGameProps> = ({
 
           // Check if streak increased
           try {
-            // Calculate fresh streak from DB
-            const [lsRes, gsRes] = await Promise.all([
-              supabase.from('learning_sessions').select('session_date').eq('user_id', user.id).order('session_date', { ascending: false }),
-              supabase.from('game_sessions').select('session_date').eq('user_id', user.id).order('session_date', { ascending: false })
-            ]);
-            const zeitpunkte: string[] = [];
-            lsRes.data?.forEach(s => { if (s.session_date) zeitpunkte.push(s.session_date); });
-            gsRes.data?.forEach(s => { if (s.session_date) zeitpunkte.push(s.session_date); });
-            const frisch = berechneStreak(zeitpunkte);
-            const freshStreak = frisch.inaktiveTage <= 1 ? frisch.streak : 0;
-            const previousStreak = streakBeforeSession.current ?? 0;
             // „Klecksi hat Tinte bekommen“ nur einmal am Tag (20.10.2026): bei
             // der ersten Runde des Tages. Vorher reichte „höher als vor der
             // Runde“ — war der Wert davor nicht geladen (0), kam es nach jeder Runde.
             const heute = lokalerTag(new Date());
-            const rundenHeute = zeitpunkte.filter((z) => lokalerTag(new Date(z)) === heute).length;
             const merkSchluessel = `lernzeit_tinte_gezeigt_${user.id}`;
             let schonGezeigt = false;
             try { schonGezeigt = localStorage.getItem(merkSchluessel) === heute; } catch { /* egal */ }
-            if (freshStreak > 0 && freshStreak >= previousStreak && rundenHeute <= 1 && !schonGezeigt) {
+            if (lerntage && lerntage.streak > 0 && lerntage.rundenHeute <= 1 && !schonGezeigt) {
               try { localStorage.setItem(merkSchluessel, heute); } catch { /* egal */ }
-              setNewStreakValue(freshStreak);
+              setNewStreakValue(lerntage.streak);
               setShowStreakAnimation(true);
             }
           } catch (error) {
@@ -1136,12 +1125,9 @@ export const LearningGame: React.FC<LearningGameProps> = ({
           istBerichtigung={istBerichtigung}
           onContinue={handleCompletionContinue}
           demoMode={demoMode}
-          onDemoSignUp={() => {
-            // Eigenes Ereignis statt landing_cta_click: Der Absprung aus der
-            // fertig gespielten Demo ist die aussagekraeftigste Stelle der
-            // Landingpage und soll sich getrennt auswerten lassen.
-            trackFireAndForget('demo_completed_cta_click', { score, totalQuestions });
-            window.location.assign('/?auth=true');
+          onDemoKonto={(rolle) => {
+            trackFireAndForget('demo_konto', { rolle });
+            onDemoKonto?.(rolle);
           }}
         />
         
@@ -1563,7 +1549,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
               {hasAnswered && (
                 <div className="space-y-3">
                   {/* Report Button - für Klasse 5+, auch bei richtiger Antwort */}
-                  {grade > 4 && question && (
+                  {grade > 4 && question && !demoMode && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -1575,7 +1561,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                     </Button>
                   )}
                   {/* KI-Tutor - only for teen */}
-                  {grade > 4 && !isCorrect && question && (
+                  {grade > 4 && !isCorrect && question && !demoMode && (
                     <div className="mt-3 pt-3 border-t border-karo">
                       {isPremium ? (
                         <Button
@@ -1602,7 +1588,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                     </div>
                   )}
                   {/* Emoji Feedback Buttons - only for teen */}
-                  {grade > 4 && (
+                  {grade > 4 && !demoMode && (
                     <div className="mt-3 pt-3 border-t border-border">
                       <p className="text-xs text-center mb-2 text-muted-foreground">Wie fandest du die Frage?</p>
                       <div className="flex gap-1.5 justify-center">

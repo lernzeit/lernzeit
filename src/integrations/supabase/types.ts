@@ -1491,6 +1491,7 @@ export type Database = {
           consent_given_at: string | null
           created_at: string | null
           expires_at: string
+          geteilt_am: string | null
           id: string
           is_used: boolean | null
           parent_id: string
@@ -2204,6 +2205,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          anfrage_erinnerung: boolean
           app_stand: number | null
           avatar_color: string | null
           avatar_id: string | null
@@ -2229,6 +2231,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anfrage_erinnerung?: boolean
           app_stand?: number | null
           avatar_color?: string | null
           avatar_id?: string | null
@@ -2253,6 +2256,7 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          anfrage_erinnerung?: boolean
           app_stand?: number | null
           avatar_color?: string | null
           avatar_id?: string | null
@@ -2598,9 +2602,13 @@ export type Database = {
       }
       screen_time_requests: {
         Row: {
+          abmachung_id: string | null
+          abmachung_tag: string | null
+          aufgabe: string | null
           child_id: string
           created_at: string
           earned_minutes: number
+          erinnert_am: string | null
           expires_at: string
           id: string
           parent_id: string
@@ -2612,9 +2620,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          abmachung_id?: string | null
+          abmachung_tag?: string | null
+          aufgabe?: string | null
           child_id: string
           created_at?: string
           earned_minutes: number
+          erinnert_am?: string | null
           expires_at?: string
           id?: string
           parent_id: string
@@ -2625,9 +2637,13 @@ export type Database = {
           status?: string
         }
         Update: {
+          abmachung_id?: string | null
+          abmachung_tag?: string | null
+          aufgabe?: string | null
           child_id?: string
           created_at?: string
           earned_minutes?: number
+          erinnert_am?: string | null
           expires_at?: string
           id?: string
           parent_id?: string
@@ -3405,6 +3421,15 @@ export type Database = {
       }
     }
     Functions: {
+      rolle_frage_zeigen: { Args: never; Returns: boolean }
+      rolle_zu_eltern: { Args: never; Returns: boolean }
+      abmachung_anlegen: {
+        Args: { p_kind: string; p_minuten: number; p_titel: string; p_wochentage?: number[] | null }
+        Returns: Json
+      }
+      abmachung_beenden: { Args: { p_id: string }; Returns: boolean }
+      abmachung_erledigt: { Args: { p_id: string }; Returns: Json }
+      abmachungen_des_kindes: { Args: { p_kind: string }; Returns: Json }
       admin_marketing_kanaele: {
         Args: { p_tage: number }
         Returns: {
@@ -3792,6 +3817,7 @@ export type Database = {
         Args: { claiming_child_id: string; code_to_claim: string }
         Returns: Json
       }
+      einladung_geteilt: { Args: { p_code: string }; Returns: undefined }
       cleanup_expired_codes: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -3966,6 +3992,15 @@ export type Database = {
       ki_nutzung_zaehlen: {
         Args: { p_art: string; p_menge?: number; p_user: string }
         Returns: number
+      }
+      lerntage_in_folge: {
+        Args: { p_kind: string; p_zeitzone?: string }
+        Returns: {
+          inaktive_tage: number
+          letzter_tag: string
+          runden_heute: number
+          streak: number
+        }[]
       }
       lernplan_starten: { Args: { p_plan_id: string }; Returns: string }
       link_referral: { Args: { p_code: string }; Returns: Json }

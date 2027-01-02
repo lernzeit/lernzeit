@@ -21,6 +21,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { demoAntworten, festerZufall, startwertFuerRunde } from './lib/demo-aufgaben.mjs';
 import { chromium } from 'playwright';
 
 const ZIEL = 'public/landing';
@@ -29,15 +30,10 @@ const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const B = 780, H = 1688, ZOOM = 2;
 const AUS = 600; // Breite der Ergebnisse (Handy auf der Seite ca. 300 px, also 2x)
 
-/** Klasse 3, Mathe — wortgleich aus src/data/demoQuestions.ts. */
-const ANTWORT = {
-  'Wie viel ist 7 · 6?': '42',
-  'Wie viel ist 125 + 78?': '203',
-  'Wie viel ist 56 : 8?': '7',
-  'Wie viel ist 9 · 8?': '72',
-  'Wie viel ist 300 - 145?': '155',
-  'Welche Zahl gerundet auf Zehner ergibt 80?': '77',
-};
+/** Klasse 3, Mathe, aus dem Vorrat der Proberunde */
+const ANTWORT = await demoAntworten(3);
+/** Im ersten Bild steht die Rundungsaufgabe, danach wird getippt. */
+const STARTWERT = await startwertFuerRunde(3, 'math', (r) => r[0].questionText.startsWith('Welche Zahl gerundet') && !r[1].options && !r[2].options);
 
 const ff = (args) => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
 
@@ -61,18 +57,17 @@ try {
   const zurAufgabe = async (page, halt = async () => {}) => {
     await page.goto(`${ADRESSE}/start`, { waitUntil: 'networkidle' });
     for (let versuch = 1; ; versuch++) {
-      await page.getByRole('button', { name: 'Demo ausprobieren' }).click();
+      await page.getByRole('button', { name: 'Erste Runde ausprobieren' }).click();
       try { await page.getByText('Klasse 1 – 4').waitFor({ timeout: 3000 }); break; } catch (e) { if (versuch === 5) throw e; }
     }
     await page.waitForTimeout(600);
     await halt('klasse');
+    await page.evaluate(festerZufall, STARTWERT);
     await page.getByRole('button', { name: 'Klasse 3', exact: true }).click();
-    await page.getByText('Mathe', { exact: true }).first().waitFor();
-    await page.waitForTimeout(600);
-    await halt('fach');
-    await page.getByText('Mathe', { exact: true }).first().click();
+    await page.mouse.move(1, 1); // sonst wirkt eine Antwort unter dem Zeiger schon gewählt
     await page.waitForFunction((f) => f.some((x) => document.body.innerText.includes(x)), Object.keys(ANTWORT));
     await page.waitForTimeout(600);
+    if (!(await page.locator('body').innerText()).includes('Welche Zahl gerundet')) throw new Error('Die Aufnahme beginnt nicht mit der Rundungsaufgabe.');
   };
 
   // 1. Standbilder: ohne zoom, mit doppelter Pixeldichte (zoom verzerrt manche Raster)

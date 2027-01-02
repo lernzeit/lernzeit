@@ -16,6 +16,9 @@ import { PASSWORT_LINK_ZIEL, PASSWORT_SEITE } from '@/lib/passwortLink';
 import { googleDirekterWeg, googleImAppBrowserGesperrt, googleNativ, googleWebAbschliessen, googleWebStarten } from '@/services/googleAnmeldung';
 import { track, trackFireAndForget } from '@/lib/analytics';
 import { translateError } from '@/utils/errorMessages';
+import { merkeRolle } from '@/lib/gewaehlteRolle';
+import type { KontoVorgabe } from '@/lib/proberunde';
+import { neueKinderAdresse } from '@/lib/kindangaben';
 import { fehlerTyp, useRegistrierungsMessung } from '@/hooks/useRegistrierungsMessung';
 import { Shield, Heart, Mail, Lock, User, GraduationCap, Gift, UserPlus, KeyRound, ChevronLeft, Check, Smartphone } from 'lucide-react';
 import Handy from '@/components/landing/Handy';
@@ -70,6 +73,8 @@ const getAppleErrorDescription = (error: any) => {
 
 interface AuthFormProps {
   onAuthSuccess: () => void;
+  /** Aus der Proberunde: Rolle und Klasse sind schon gewählt, beides bleibt änderbar */
+  vorgabe?: KontoVorgabe | null;
 }
 
 // Gestaltung im Bild der Startseite (Klassen aus src/index.css, Block .lp)
@@ -111,7 +116,7 @@ function GoogleImAppBrowserHinweis() {
   );
 }
 
-export function AuthForm({ onAuthSuccess }: AuthFormProps) {
+export function AuthForm({ onAuthSuccess, vorgabe = null }: AuthFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -119,9 +124,12 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
   // sonst weiter im Kind-Modus. Die Rolle muss aktiv gewählt werden.
   // Ein Tipp auf eine Karte setzt die Rolle sofort — jeder Zusatzschritt
   // kostet Anmeldungen (Korrektur, 03.10.2026).
-  const [role, setRole] = useState<'parent' | 'child' | null>(null);
-  const [grade, setGrade] = useState<number>(1);
+  const [role, setRole] = useState<'parent' | 'child' | null>(vorgabe?.rolle ?? null);
+  const [grade, setGrade] = useState<number>(vorgabe?.klasse ?? 1);
+  // Nur eine selbst gewählte Klasse geht mit zu Google/Apple, nie der Anfangswert 1
+  const [klasseGewaehlt, setKlasseGewaehlt] = useState(!!vorgabe);
   const [loading, setLoading] = useState(false);
+  const [passwortFehlt, setPasswortFehlt] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
@@ -146,6 +154,9 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
   // Registrierungsformular geöffnet (Signup ist der Standard-Tab)
   useEffect(() => {
     trackFireAndForget('sign_up_started', {});
+    // Nach der Proberunde ist die Rolle schon angetippt: derselbe Schritt wie eine Wahl im Formular
+    if (vorgabe) messung.schritt('rolle_gewaehlt', { rolle: vorgabe.rolle });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Rücksprung von Google (Website, direkter Weg): Token an Supabase geben
@@ -336,6 +347,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
+    merkeRolle(role, klasseGewaehlt ? grade : null); // GoogleRoleSelection wählt beides danach vor
     try {
       // Direkt bei Google, sobald eingerichtet (config/google.ts): Google zeigt
       // dann „lernzeit.app“ statt der Supabase-Adresse.
@@ -351,7 +363,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
         setLoading(false);
         return;
       }
-      // Role/grade/referral will be captured AFTER OAuth via GoogleRoleSelection.
+      // Klasse und Empfehlungs-Code fragt danach GoogleRoleSelection ab, die Rolle ist dort vorausgewählt.
       // Ab hier verlässt der Nutzer die Seite — beim Zurückkommen muss der
       // Ladezustand aufgelöst werden, sonst bleibt der Bildschirm gesperrt.
       oauthRedirectPending.current = true;
@@ -383,8 +395,9 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
 
   const handleAppleSignIn = async () => {
     setLoading(true);
+    merkeRolle(role, klasseGewaehlt ? grade : null); // GoogleRoleSelection wählt beides danach vor
     try {
-      // Role/grade/referral will be captured AFTER OAuth via GoogleRoleSelection.
+      // Klasse und Empfehlungs-Code fragt danach GoogleRoleSelection ab, die Rolle ist dort vorausgewählt.
       // On native iOS use the native Sign in with Apple dialog and pass the
       // identity token to Supabase (avoids the web redirect flow entirely).
       try {
@@ -488,9 +501,18 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
     return !data;
   };
 
-  const generatePseudoEmail = (uname: string): string => {
-    const random = Math.random().toString(36).substring(2, 6);
-    return `${uname.toLowerCase()}_${random}@lernzeit.internal`;
+  /**
+   * Fehlt nur noch das Passwort, steht das sichtbar unter dem Feld statt in der Sprechblase des Browsers, die schnell
+   * verschwindet (02.01.2027).
+   */
+  const beiUngueltig = (e: React.FormEvent<HTMLFormElement>) => {
+    messung.browserFehler(e);
+    const feld = e.target as HTMLInputElement;
+    if (feld.type !== 'password' || !feld.validity.valueMissing) return;
+    if (e.currentTarget.querySelectorAll(':invalid').length > 1) return;
+    e.preventDefault();
+    setPasswortFehlt(true);
+    feld.focus();
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -549,7 +571,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
           return;
         }
 
-        const pseudoEmail = generatePseudoEmail(username);
+        const pseudoEmail = neueKinderAdresse(username);
 
         // Create child account via edge function (admin API, auto-confirmed).
         // Der Einladungscode ist optional: Ein Kind darf sich auch ohne Eltern
@@ -1053,7 +1075,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setRole(null)}
+                    onClick={() => { setRole(null); setPasswortFehlt(false); }}
                     className="mt-2 text-xs text-primary hover:underline"
                   >
                     Rolle ändern
@@ -1095,7 +1117,8 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                     <span className="ml-2">Mit Apple registrieren</span>
                   </Button>
                   <p className="text-xs text-center text-muted-foreground">
-                    Rolle, Klassenstufe und Empfehlungs-Code werden im nächsten Schritt abgefragt.
+                    {role === 'parent' ? 'Einen Empfehlungs-Code kannst du im nächsten Schritt eintragen.'
+                      : klasseGewaehlt ? `Klasse ${grade} ist im nächsten Schritt schon gewählt.` : 'Deine Klasse wählst du im nächsten Schritt.'}
                   </p>
                 </div>
 
@@ -1112,7 +1135,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                 <form
                   onSubmit={handleSignUp}
                   onFocusCapture={() => messung.schritt('eingabe_begonnen')}
-                  onInvalidCapture={messung.browserFehler}
+                  onInvalidCapture={beiUngueltig}
                   className="space-y-4"
                 >
                   <div className="space-y-2">
@@ -1137,7 +1160,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                         <GraduationCap className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
                         <select 
                           value={grade}
-                          onChange={(e) => setGrade(Number(e.target.value))}
+                          onChange={(e) => { setGrade(Number(e.target.value)); setKlasseGewaehlt(true); }}
                           className="w-full pl-10 h-12 rounded-xl border-[1.5px] border-[var(--lp-karo-dunkel)] bg-white text-base focus:border-[var(--lp-blau)] focus:outline-none focus:ring-2 focus:ring-[var(--lp-blau)]/20 appearance-none cursor-pointer"
                         >
                           {Array.from({ length: 10 }, (_, i) => i + 1).map(g => (
@@ -1212,13 +1235,16 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                             id="password-signup-nomail"
                             type="password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={(e) => { setPassword(e.target.value); setPasswortFehlt(false); }}
+                            aria-invalid={passwortFehlt}
+                            aria-describedby={passwortFehlt ? 'passwort-fehlt' : undefined}
                             required
-                            placeholder="••••••••"
+                            placeholder="Passwort ausdenken"
                             minLength={6}
                             className="pl-10 h-12 rounded-xl border-[1.5px] border-[var(--lp-karo-dunkel)] bg-white text-base focus-visible:border-[var(--lp-blau)] focus-visible:ring-2 focus-visible:ring-[var(--lp-blau)]/20 focus-visible:ring-offset-0"
                           />
                         </div>
+                        {passwortFehlt && <p id="passwort-fehlt" className="text-sm text-destructive" role="alert">Hier fehlt noch dein Passwort.</p>}
                         <p className="text-xs text-muted-foreground">Mindestens 6 Zeichen</p>
                       </div>
                     </div>
@@ -1252,13 +1278,16 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                             id="password-signup"
                             type="password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={(e) => { setPassword(e.target.value); setPasswortFehlt(false); }}
+                            aria-invalid={passwortFehlt}
+                            aria-describedby={passwortFehlt ? 'passwort-fehlt' : undefined}
                             required
-                            placeholder="••••••••"
+                            placeholder="Passwort ausdenken"
                             minLength={6}
                             className="pl-10 h-12 rounded-xl border-[1.5px] border-[var(--lp-karo-dunkel)] bg-white text-base focus-visible:border-[var(--lp-blau)] focus-visible:ring-2 focus-visible:ring-[var(--lp-blau)]/20 focus-visible:ring-offset-0"
                           />
                         </div>
+                        {passwortFehlt && <p id="passwort-fehlt" className="text-sm text-destructive" role="alert">Hier fehlt noch dein Passwort.</p>}
                         <p className="text-xs text-muted-foreground">Mindestens 6 Zeichen</p>
                       </div>
 

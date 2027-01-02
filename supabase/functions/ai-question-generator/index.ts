@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { ladeAktiveRegeln, regelBlock, waehleRegeln } from '../_shared/prompt-regeln.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callAI } from "../_shared/ai-client.ts";
-import { effectiveGrade, schoolYearHint } from "../_shared/school-year.ts";
+import { lernquote, uebtVorklasse } from "../_shared/lernquote.ts";
+import { angepassteSchwierigkeit, effectiveGrade, schoolYearHint } from "../_shared/school-year.ts";
 import {
   answerableFromMemoryRule,
   answerFormatRule,
@@ -45,6 +46,25 @@ interface QuestionRequest {
   excludeSignatures?: string[];
   forceFresh?: boolean;
   requestNonce?: string;
+}
+
+/** Quote der letzten 30 Aufgaben dieses Kindes im Fach. null = zu wenige oder nicht lesbar, dann gilt der Monatswert. */
+async function ladeLernquote(kind: string, fach: string): Promise<number | null> {
+  try {
+    const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+    const { data, error } = await sb
+      .from('game_sessions')
+      .select('correct_answers, total_questions')
+      .eq('user_id', kind)
+      .eq('category', fach)
+      .order('session_date', { ascending: false })
+      .limit(30);
+    if (error) throw error;
+    return lernquote(data ?? []);
+  } catch (e) {
+    console.warn('Lernquote nicht geladen:', e);
+    return null;
+  }
 }
 
 /**
@@ -191,7 +211,7 @@ serve(async (req) => {
     }
 
     // Validate optional difficulty
-    const difficulty: ValidDifficulty = isValidDifficulty(body.difficulty) 
+    const gewuenschteSchwierigkeit: ValidDifficulty = isValidDifficulty(body.difficulty) 
       ? body.difficulty as ValidDifficulty 
       : 'medium';
 
@@ -233,10 +253,16 @@ serve(async (req) => {
     //
     // Die Untergrenze des Fachs wird dabei nicht unterschritten. Sonst
     // entstuenden Physikfragen fuer Klasse 4, wo es das Fach nicht gibt.
+    //
+    // Wer in den letzten 30 Aufgaben des Fachs oft falsch lag, bekommt mehr aus
+    // der Vorklasse (02.01.2027). Lernplaene bleiben davon unberuehrt.
+    const topicHint: string | undefined = promptZeile(body.topicHint, 200) || undefined;
+    const quote = topicHint || !nutzerId ? null : await ladeLernquote(nutzerId, subject);
     const sourceGrade = Math.max(
-      effectiveGrade(grade),
+      effectiveGrade(grade, undefined, undefined, quote),
       constraint?.min ?? 1,
     ) as ValidGrade;
+    const difficulty: ValidDifficulty = angepassteSchwierigkeit(gewuenschteSchwierigkeit, grade, constraint?.min ?? 1, quote);
 
     // Extract exclude list for deduplication. A longer cross-session history
     // prevents a small shared cache pool from rotating the same archetypes.
@@ -258,9 +284,6 @@ serve(async (req) => {
       [...clientSignatures, ...excludeTexts.map(questionSignature)].filter(Boolean)
     );
     const forceFresh = body.forceFresh === true;
-
-    // Extract optional topicHint for learning plan focus
-    const topicHint: string | undefined = promptZeile(body.topicHint, 200) || undefined;
 
     // Lernplan (04.10./05.10.2026): Rahmen aus Thema, Tages-Schwerpunkten und –
     // bei Fotos – dem ausgelesenen Stoff. Fragen zum Plan duerfen NUR diese
@@ -343,8 +366,9 @@ serve(async (req) => {
         && Math.random() < grundlagenAnteil(grade)) {
       // Klasse des Kindes statt Stoff-Klasse (21.11.2026): Sonst bekam ein Siebtklässler im Herbst auch Grundlagen
       // der Klasse 6 (Bruch ↔ Dezimalzahl, ·10), zusätzlich zur Hälfte Vorklassen-Stoff. Muster, die das Kind zuletzt
-      // hatte, werden übersprungen (Signatur ohne Zahlen).
-      const g = grundlagenFrage(grade, difficulty, excludeTexts, Math.random,
+      // hatte, werden übersprungen (Signatur ohne Zahlen). Ausnahme: Wer oft falsch liegt, übt auch die Grundlagen der
+      // Vorklasse – sonst käme bis Klasse 4 die Hälfte der Aufgaben weiter aus der eigenen Klasse.
+      const g = grundlagenFrage(uebtVorklasse(quote) ? sourceGrade : grade, difficulty, excludeTexts, Math.random,
         (t) => excludeSignatureSet.has(questionSignature(t)));
       if (g && (!questionType || g.questionType === questionType)) {
         console.log(`🧮 Grundlagen (${g.thema}): ${g.questionText}`);

@@ -63,6 +63,8 @@ interface Props {
   linkedChildren: LinkedChild[];
   /** When set, locks to this child – hides the child dropdown and filters plans */
   fixedChildId?: string;
+  /** Ohne Premium: führt zum Reiter „Abo“ */
+  onUpgrade?: () => void;
 }
 
 const ALL_SUBJECTS = [
@@ -79,9 +81,9 @@ const ALL_SUBJECTS = [
   { key: 'french', name: 'Französisch' },
 ];
 
-export function LearningPlanGenerator({ userId, linkedChildren, fixedChildId }: Props) {
+export function LearningPlanGenerator({ userId, linkedChildren, fixedChildId, onUpgrade }: Props) {
   const { toast } = useToast();
-  const { isPremium, isTrialing } = usePremiumZugang();
+  const { isPremium, isTrialing, loading: premiumLaedt } = usePremiumZugang();
   const hasPremiumAccess = isPremium || isTrialing;
 
   const [selectedChildId, setSelectedChildId] = useState<string>(fixedChildId || '');
@@ -223,6 +225,15 @@ export function LearningPlanGenerator({ userId, linkedChildren, fixedChildId }: 
     }
   };
 
+  // Solange der Stand unklar ist, keine Sperre zeigen (zahlende Eltern sähen sie sonst kurz)
+  if (premiumLaedt) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+
   if (!hasPremiumAccess) {
     return (
       <Card className="rounded-[24px]">
@@ -238,6 +249,11 @@ export function LearningPlanGenerator({ userId, linkedChildren, fixedChildId }: 
           <Badge variant="secondary" className="gap-1">
             <Crown className="h-3 w-3" /> Premium-Feature
           </Badge>
+          {onUpgrade && (
+            <div>
+              <Button onClick={onUpgrade}>Premium ansehen</Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     );

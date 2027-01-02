@@ -40,6 +40,8 @@ const vorlesenText = await laden('src/lib/vorlesenText.ts');
 const pruefung = await laden('src/lib/anmeldePruefung.ts');
 const passwortLink = await laden('src/lib/passwortLink.ts');
 const kiStatus = await laden('src/lib/kiStatus.ts');
+const kindangaben = await laden('src/lib/kindangaben.ts');
+const kinderkonto = await laden('supabase/functions/_shared/kinderkonto.ts');
 const sql = await readFile('supabase/migrations/20261011200000_klecksi_reise.sql', 'utf8');
 // Neuere Fassungen von avatar_preis und sticker_waehlen, Adventskalender
 const sqlAdvent = await readFile('supabase/migrations/20261011230000_weihnachten_advent.sql', 'utf8');
@@ -357,6 +359,19 @@ pruefe('Vorlesen: Aufgabe mit Antworten', vorlesenText.aufgabeZumVorlesen('Wie v
   const offen = passwortLink.passwortLinkOffen(6_000), alt = passwortLink.passwortLinkOffen(3_700_000);
   passwortLink.vergissPasswortLink();
   pruefe('Passwort-Link: eine Stunde offen, danach und nach dem Ändern zu', [vorher, offen, alt, passwortLink.passwortLinkOffen(6_000)], [false, true, false, false]);
+}
+
+{ // Kinderkonto vom Elternteil angelegt: Die App lässt nichts durch, was der Server ablehnt
+  const gut = { name: 'Mia', klasse: 3, benutzername: 'mia_3', passwort: 'geheim' };
+  const app = (mehr) => kindangaben.kindangabenFehler({ ...gut, ...mehr }) === null;
+  const server = (mehr) => {
+    const k = { ...gut, ...mehr };
+    return !('fehler' in kinderkonto.pruefeKinderkonto({ email: kindangaben.neueKinderAdresse(k.benutzername), password: k.passwort, name: k.name, grade: k.klasse, username: k.benutzername, invitationCode: '123456' }));
+  };
+  pruefe('Kinderkonto: Name und Klasse sind Pflicht', [app({}), app({ name: '  ' }), app({ klasse: null }), app({ klasse: 11 })], [true, false, false, false]);
+  const faelle = [{}, { benutzername: 'ab' }, { benutzername: 'a'.repeat(20) }, { benutzername: 'a'.repeat(21) }, { benutzername: 'jörg' }, { benutzername: 'Max_1' },
+    { passwort: '12345' }, { passwort: 'x'.repeat(72) }, { passwort: 'ü'.repeat(37) }];
+  pruefe('Kinderkonto: App und Server urteilen gleich', faelle.map(app), faelle.map(server));
 }
 
 if (fehler) { console.error(`${fehler} Fehler`); process.exit(1); }

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { aufgabenMitZeit, verdienteSekunden } from '@/lib/appVerlassen';
 import { Button } from '@/components/ui/button';
-import { Check, UserPlus, KeyRound } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sticker } from '@/components/child/Hefte';
 import { STICKER, farbeVon, stickerZurWahl, type FachId } from '@/lib/hefte';
@@ -14,6 +14,7 @@ import { Faltung } from '@/components/child/Faltung';
 import { FaltAnleitung } from '@/components/child/FaltAnleitung';
 import { TintenTropfen } from '@/components/child/KlecksiStart';
 import { rundenSatz } from '@/lib/klecksi';
+import { probeZeitSatz } from '@/lib/proberunde';
 import { FALTUNG_NAME, belohnungsText, istDoppelt, type ReiseFeld, type RundenBelohnung } from '@/lib/reise';
 import { ReiseAusmalen } from '@/components/child/HeftrandReise';
 
@@ -30,9 +31,9 @@ interface GameCompletionScreenProps {
   grade?: number;
   isStreakRecovery?: boolean;
   onContinue: () => void;
-  /** Demo auf der Landingpage: statt "Weiter" folgt der Registrierungs-Hinweis. */
+  /** Proberunde ohne Konto: statt "Weiter" folgen die zwei Wege zum Konto. */
   demoMode?: boolean;
-  onDemoSignUp?: () => void;
+  onDemoKonto?: (rolle: 'parent' | 'child') => void;
   /** Kennung eines eben gewonnenen Stickers (alles richtig) */
   neuerSticker?: string | null;
   /** Alles richtig: Sticker zur Auswahl; Wert = Sticker, die das Kind schon hat */
@@ -54,7 +55,7 @@ export function GameCompletionScreen({
   isStreakRecovery = false,
   onContinue,
   demoMode = false,
-  onDemoSignUp,
+  onDemoKonto,
   neuerSticker = null,
   stickerWahl = null,
   onStickerWaehlen,
@@ -115,44 +116,31 @@ export function GameCompletionScreen({
     </ol>
   );
 
-  // === DEMO: Uebergang zur Registrierung ===
+  // === Proberunde: weiter zum Konto ===
   if (demoMode) {
     return (
       <div className="mx-auto w-full max-w-xl space-y-4 px-4 pb-safe-bottom pt-6">
         <div className="heft-karo rounded-[28px] bg-card p-6 text-center ring-1 ring-inset ring-karo sm:p-8">
           <Klecksi groesse={96} stimmung={score * 5 >= totalQuestions * 3 ? 'jubel' : 'mut'} className="mx-auto mb-3" />
           {kaestchen}
-          <h1 className="mt-5 text-[1.75rem] font-extrabold">{score} von {totalQuestions} richtig</h1>
-          <p className="mt-2 text-muted-foreground">
-            Das war die Demo. In der echten App wird daraus Bildschirmzeit für dein Kind, und Klecksi malt ein Feld auf seiner Reise.
-          </p>
+          <h1 className="mt-5 text-[1.75rem] font-extrabold">{score} von {totalQuestions} richtig.</h1>
+          <p className="mt-1 text-lg font-bold text-gruen-text">{probeZeitSatz(score)}</p>
         </div>
 
-        <div className="space-y-5 rounded-[28px] bg-card p-6 ring-1 ring-inset ring-karo">
-          <h2 className="text-lg font-extrabold">So sieht es für dein Kind aus</h2>
-          <div className="flex gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <UserPlus className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-sm font-bold text-tinte">1. Eltern-Konto anlegen</div>
-              <p className="text-sm text-muted-foreground">4 Wochen alle Funktionen kostenlos – keine Zahlungsdaten nötig.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-sm font-bold text-tinte">2. Kind per Code verbinden</div>
-              <p className="text-sm text-muted-foreground">Dein Kind meldet sich mit deinem 6-stelligen Einladungscode an und legt sofort los.</p>
-            </div>
-          </div>
-          <Button onClick={onDemoSignUp ?? onContinue} size="lg" className="w-full">
-            Kostenlos registrieren
+        <div className="space-y-3 rounded-[28px] bg-card p-6 ring-1 ring-inset ring-karo">
+          <h2 className="text-lg font-extrabold">Soll es ab jetzt zählen?</h2>
+          <p className="text-sm text-muted-foreground">
+            Mit einem Konto verdienen Kinder mit jeder richtigen Aufgabe Zeit. Die Eltern geben sie frei.
+          </p>
+          <Button onClick={() => onDemoKonto?.('parent')} size="lg" className="w-full">
+            Ich bin Mama oder Papa
           </Button>
-          <button type="button" onClick={onContinue} className="w-full text-sm font-semibold text-muted-foreground hover:text-tinte">
-            Weiter ausprobieren
+          <Button onClick={() => onDemoKonto?.('child')} size="lg" variant="outline" className="w-full">
+            Ich lerne selbst
+          </Button>
+          <p className="text-center text-sm text-muted-foreground">4 Wochen alle Funktionen kostenlos, keine Zahlungsdaten nötig.</p>
+          <button type="button" onClick={onContinue} className="h-11 w-full text-sm font-semibold text-muted-foreground hover:text-tinte">
+            Noch eine Runde ausprobieren
           </button>
         </div>
       </div>

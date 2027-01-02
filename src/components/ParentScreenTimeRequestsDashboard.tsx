@@ -254,9 +254,15 @@ export function ParentScreenTimeRequestsDashboard({ userId, refreshTrigger, onOf
                 {request.request_message && (
                   <p className="frage-text rounded-xl bg-muted px-3 py-2 font-hand text-[1.05rem] text-tinte">„{request.request_message}“</p>
                 )}
-                <p className="text-sm text-muted-foreground">
-                  Durch Lernen verdient: <b className="tabular text-tinte">{Math.min(request.earned_minutes, request.requested_minutes)} Min.</b>
-                </p>
+                {request.aufgabe ? (
+                  <p className="frage-text text-sm text-muted-foreground">
+                    Als erledigt gemeldet: <b className="text-tinte">{request.aufgabe}</b>
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Durch Lernen verdient: <b className="tabular text-tinte">{Math.min(request.earned_minutes, request.requested_minutes)} Min.</b>
+                  </p>
+                )}
                 <div className="grid grid-cols-[1fr_1.5fr] gap-2">
                   <Dialog>
                     <DialogTrigger asChild>
@@ -317,7 +323,7 @@ export function ParentScreenTimeRequestsDashboard({ userId, refreshTrigger, onOf
             {recentRequests.map((request) => (
               <li key={request.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                 <span className="min-w-0 truncate">
-                  <b className="text-tinte">{getChildName(request.child_id)}</b>, {request.requested_minutes} Min.,{' '}
+                  <b className="text-tinte">{getChildName(request.child_id)}</b>, {request.requested_minutes} Min.{request.aufgabe ? ` für „${request.aufgabe}“` : ''},{' '}
                   <span className="text-muted-foreground">{new Date(request.created_at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span>
                 </span>
                 <span

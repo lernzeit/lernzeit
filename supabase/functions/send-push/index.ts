@@ -3,6 +3,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { alleZeilen, inGruppen, jeStueck } from "../_shared/abfragen.ts";
 import { anfrageMail, elternteilNeuMail, mitteilungAngekommen } from "../_shared/anfrage-mail.ts";
+import { erinnerungsText } from "../_shared/anfrage-erinnerung.ts";
+import { erledigtText } from "../_shared/abgemacht.ts";
+import { EINLADUNG_STUFE, EINLADUNG_TEXT, einladungErinnern, stufeOhneKind } from "../_shared/einladung-erinnerung.ts";
 import { nameFuerMail } from "../_shared/mail-text.ts";
 import { neuerSchluessel, sha256hex } from "../_shared/mitteilung-schluessel.ts";
 
@@ -178,14 +181,16 @@ async function elternVon(childId: string): Promise<string[]> {
 async function anfragePerMail(body: Record<string, unknown>, parentId: string) {
   const { data: heute } = await supabase
     .from("screen_time_requests")
-    .select("id, request_message")
+    .select("id, request_message, aufgabe")
     .eq("child_id", body.child_id as string)
     .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
   if ((heute ?? []).length > 5) return { mail: false, reason: "hoechstens_5_am_tag" };
+  const anfrage = (heute ?? []).find((a) => a.id === body.request_id);
   return mailSenden(parentId, anfrageMail({
     kindName: nameFuerMail(await getChildName(body.child_id as string)),
     minuten: Number(body.requested_minutes) || 0,
-    mitNachricht: Boolean((heute ?? []).find((a) => a.id === body.request_id)?.request_message),
+    mitNachricht: Boolean(anfrage?.request_message),
+    aufgabe: anfrage?.aufgabe ?? null,
     anfrageId: String(body.request_id),
   }));
 }
@@ -226,7 +231,10 @@ async function handleEvent(event: string, body: Record<string, unknown>) {
         { title: `📲 ${childName} fragt nach`, message: `${childName} hätte gern ${minutes} Minuten. Du entscheidest!` },
         { title: "✋ Bitte um Freigabe", message: `${childName} möchte ${minutes} Minuten Bildschirmzeit nutzen.` },
       ];
-      const v = pickVariant(variants, `${body.request_id}`);
+      const { data: anfrage } = await supabase.from("screen_time_requests").select("aufgabe").eq("id", body.request_id as string).maybeSingle();
+      const v = anfrage?.aufgabe
+        ? erledigtText(childName, anfrage.aufgabe, Number(minutes) || 0)
+        : pickVariant(variants, `${body.request_id}`);
       // Eine Anfrage je Kind (30.12.2026): Alle verknüpften Eltern erfahren davon, wer zuerst antwortet, entscheidet.
       const ergebnisse = [];
       for (const elternteil of await elternVon(body.child_id as string)) {
@@ -243,6 +251,27 @@ async function handleEvent(event: string, body: Record<string, unknown>) {
           : { mitteilung, ...(await anfragePerMail(body, elternteil).catch((e) => ({ mail: false, reason: String(e) }))) });
       }
       return ergebnisse;
+    }
+    case "anfragen_erinnern": {
+      // Alle 15 Minuten (Cron anfragen-erinnern): Anfragen, die seit 45 Minuten offen sind, genau einmal. Die Datenbank wählt
+      // aus und vermerkt vor dem Senden – lieber eine Erinnerung zu wenig als zwei. Keine E-Mail: Die kam schon beim Eingang.
+      const { data: faellig, error } = await supabase.rpc("anfragen_erinnern");
+      if (error) throw error;
+      let erreicht = 0;
+      for (const a of (faellig ?? []) as Array<{ request_id: string; child_id: string; minuten: number; eltern: string[] }>) {
+        const text = erinnerungsText(await getChildName(a.child_id), a.minuten);
+        for (const elternteil of a.eltern) {
+          const knopf = await knopfDaten(elternteil, a.child_id, "anfrage", a.request_id, 24);
+          const mitteilung = await sendOneSignalPush({
+            userIds: [elternteil],
+            ...text,
+            data: { type: "screen_time_request_new", request_id: a.request_id, erinnerung: true, ...(knopf ?? {}) },
+            iosCategory: knopf ? "LZ_ANFRAGE" : undefined,
+          }).catch((e) => console.error("anfragen_erinnern:", String(e)));
+          if (mitteilungAngekommen(mitteilung)) erreicht++;
+        }
+      }
+      return { anfragen: (faellig ?? []).length, erreicht };
     }
     case "elternteil_neu": {
       // Ein weiteres Elternteil hat das Kind verknüpft (Trigger parent_child_relationships_elternteil_neu, 30.12.2026).
@@ -457,7 +486,8 @@ async function handleEvent(event: string, body: Record<string, unknown>) {
       const [parents, children, linkReminders] = await Promise.all([
         sendDailyParentSummaries(berlinHour),
         sendChildLearningReminders(berlinHour),
-        sendParentLinkReminders(),
+        // Scheitert nur diese Erinnerung, laufen die beiden anderen trotzdem zu Ende
+        sendParentLinkReminders().catch((e) => ({ error: String(e) })),
       ]);
       return { berlinHour, parents, children, linkReminders };
     }
@@ -859,31 +889,20 @@ async function sendChildLearningReminders(berlinHour: number, force = false) {
 }
 
 async function computeStreakInfo(userId: string): Promise<{ streak: number; inactiveDays: number; lastActivityDate: string | null; lastPushSentDate: string | null }> {
-  const [ls, gs, state] = await Promise.all([
-    supabase.from("learning_sessions").select("session_date").eq("user_id", userId).order("session_date", { ascending: false }).limit(200),
-    supabase.from("game_sessions").select("session_date").eq("user_id", userId).order("session_date", { ascending: false }).limit(200),
-    supabase.from("user_streak_states").select("streak_value, last_activity_date, last_push_sent_date").eq("user_id", userId).maybeSingle(),
+  // Gezählt wird in der Datenbank (lerntage_in_folge). Vorher: die letzten 200
+  // Runden geladen, das reichte bei 20 Runden am Tag nur zehn Tage zurück.
+  const [lerntage, state] = await Promise.all([
+    supabase.rpc("lerntage_in_folge", { p_kind: userId }),
+    supabase.from("user_streak_states").select("last_push_sent_date").eq("user_id", userId).maybeSingle(),
   ]);
-  const dates = new Set<string>();
-  for (const row of [...(ls.data ?? []), ...(gs.data ?? [])]) {
-    if (row.session_date) dates.add(new Date(row.session_date).toISOString().slice(0, 10));
-  }
-  if (!dates.size) return { streak: 0, inactiveDays: 0, lastActivityDate: null, lastPushSentDate: state.data?.last_push_sent_date ?? null };
-  const sorted = Array.from(dates).sort((a, b) => b.localeCompare(a));
-  const lastActivityDate = sorted[0];
-  const today = new Date().toISOString().slice(0, 10);
-  const inactiveDays = Math.max(0, Math.floor((new Date(`${today}T00:00:00Z`).getTime() - new Date(`${lastActivityDate}T00:00:00Z`).getTime()) / 86400000));
-  if (inactiveDays >= 3) return { streak: 0, inactiveDays, lastActivityDate, lastPushSentDate: state.data?.last_push_sent_date ?? null };
-  let streak = 0;
-  let cursor = new Date(`${lastActivityDate}T00:00:00Z`);
-  for (const d of sorted) {
-    const expected = cursor.toISOString().slice(0, 10);
-    if (d === expected) {
-      streak++;
-      cursor = new Date(cursor.getTime() - 86400000);
-    } else break;
-  }
-  return { streak: Math.max(streak, Number(state.data?.streak_value) || 0), inactiveDays, lastActivityDate, lastPushSentDate: state.data?.last_push_sent_date ?? null };
+  if (lerntage.error) console.error("lerntage_in_folge:", lerntage.error.message);
+  const zeile = lerntage.data?.[0];
+  return {
+    streak: zeile?.streak ?? 0,
+    inactiveDays: zeile?.inaktive_tage ?? 0,
+    lastActivityDate: zeile?.letzter_tag ?? null,
+    lastPushSentDate: state.data?.last_push_sent_date ?? null,
+  };
 }
 
 const REFERRAL_VARIANTS = [
@@ -989,63 +1008,70 @@ Deno.serve(async (req) => {
 });
 
 /**
- * Erinnert Eltern, die sich registriert haben, aber noch kein Kind verknüpft
- * haben. Maximal zwei Erinnerungen: nach 24 h (Stufe 1) und nach 72 h (Stufe 2).
- * Ohne Push-Token passiert nichts – die Dashboard-Karte übernimmt dann.
+ * Erinnert Eltern, deren Kind noch nicht verbunden ist. Wann welche Erinnerung kommt, steht mit Tests in
+ * _shared/einladung-erinnerung.ts. Ohne angemeldetes Gerät passiert nichts, die Karte in der App übernimmt dann.
  */
 async function sendParentLinkReminders() {
   const now = Date.now();
-  const results: Record<string, number> = { stage1: 0, stage2: 0, skipped: 0 };
+  const results: Record<string, number> = { stage1: 0, stage2: 0, stage3: 0, skipped: 0 };
 
-  const { data: parents } = await supabase
-    .from("profiles")
-    .select("id, created_at")
-    .eq("role", "parent")
-    .gte("created_at", new Date(now - 14 * 86400_000).toISOString())
-    .lte("created_at", new Date(now - 24 * 3600_000).toISOString());
-
-  if (!parents?.length) return results;
-
-  const parentIds = parents.map((p) => p.id);
-
-  const [{ data: links }, { data: reminders }] = await Promise.all([
-    supabase.from("parent_child_relationships").select("parent_id").in("parent_id", parentIds),
-    supabase.from("parent_link_reminders").select("user_id, stage").in("user_id", parentIds),
+  const [{ data: parents, error: elternFehler }, { data: codes, error: codeFehler }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, created_at")
+      .eq("role", "parent")
+      .gte("created_at", new Date(now - 14 * 86400_000).toISOString())
+      .lte("created_at", new Date(now - 24 * 3600_000).toISOString()),
+    supabase
+      .from("invitation_codes")
+      .select("parent_id, geteilt_am, expires_at")
+      .eq("is_used", false)
+      .not("geteilt_am", "is", null)
+      .gt("expires_at", new Date(now).toISOString()),
   ]);
+  if (elternFehler || codeFehler) throw elternFehler ?? codeFehler;
+
+  const ids = [...new Set([...(parents ?? []).map((p) => p.id), ...(codes ?? []).map((c) => c.parent_id)])];
+  if (!ids.length) return results;
+
+  const [{ data: links, error: linkFehler }, { data: reminders, error: merkFehler }] = await Promise.all([
+    supabase.from("parent_child_relationships").select("parent_id, created_at").in("parent_id", ids),
+    supabase.from("parent_link_reminders").select("user_id, stage").in("user_id", ids),
+  ]);
+  // Unbekannt heißt nicht „noch nicht erinnert“: lieber eine Stunde später
+  if (linkFehler || merkFehler) throw linkFehler ?? merkFehler;
 
   const linked = new Set((links ?? []).map((l) => l.parent_id));
   const sent = new Set((reminders ?? []).map((r) => `${r.user_id}:${r.stage}`));
+  const geteilt = new Set((codes ?? []).map((c) => c.parent_id));
 
-  for (const parent of parents) {
+  const erinnern = async (id: string, stage: number, text: { title: string; message: string }) => {
+    if (!(await mitGeraet([id])).length) { results.skipped++; return; }
+    // Erst merken, dann senden: (user_id, stage) ist eindeutig, zwei Läufe zur selben Stunde schicken so nur eine
+    const { error } = await supabase.from("parent_link_reminders").insert({ user_id: id, stage });
+    if (error) { results.skipped++; return; }
+    await sendOneSignalPush({ userIds: [id], ...text, data: { type: "parent_link_reminder", stage } })
+      .then(() => { results[`stage${stage}`]++; })
+      .catch((e) => console.error("parent_link_reminder:", String(e)));
+  };
+
+  const schonErinnert = new Set(ids.filter((id) => sent.has(`${id}:${EINLADUNG_STUFE}`)));
+  for (const id of einladungErinnern(codes ?? [], links ?? [], schonErinnert, now, getBerlinHour())) {
+    await erinnern(id, EINLADUNG_STUFE, EINLADUNG_TEXT);
+  }
+
+  for (const parent of parents ?? []) {
     if (linked.has(parent.id)) continue;
-
-    const ageHours = (now - new Date(parent.created_at as string).getTime()) / 3600_000;
-    let stage: 1 | 2 | null = null;
-    if (ageHours >= 72) stage = 2;
-    else if (ageHours >= 24) stage = 1;
+    const stage = stufeOhneKind(
+      (now - new Date(parent.created_at as string).getTime()) / 3600_000,
+      { stufe1: sent.has(`${parent.id}:1`), stufe2: sent.has(`${parent.id}:2`) },
+      geteilt.has(parent.id) || schonErinnert.has(parent.id),
+    );
     if (!stage) continue;
-    if (sent.has(`${parent.id}:${stage}`)) continue;
-    // Stufe 2 nur, wenn Stufe 1 schon raus ist (sonst zwei Pushes kurz hintereinander)
-    if (stage === 2 && !sent.has(`${parent.id}:1`)) {
-      // Stufe 1 nachholen, falls noch nicht versendet
-      stage = 1;
-      if (sent.has(`${parent.id}:1`)) continue;
-    }
-
-    const res = await sendOneSignalPush({
-      userIds: [parent.id],
+    await erinnern(parent.id, stage, {
       title: "Noch ein Schritt: Kind verbinden",
       message: "Dein Kind ist noch nicht verbunden. Schick den Einladungslink – dauert eine Minute.",
-      data: { type: "parent_link_reminder", stage },
-    }) as { skipped?: boolean };
-
-    if (res && (res as { skipped?: boolean }).skipped) {
-      results.skipped++;
-      continue;
-    }
-
-    await supabase.from("parent_link_reminders").insert({ user_id: parent.id, stage });
-    results[`stage${stage}`]++;
+    });
   }
 
   return results;

@@ -62,6 +62,8 @@ import { ZeitUhr } from '@/components/child/ZeitUhr';
 import { useHefte } from '@/hooks/useHefte';
 import type { FachId } from '@/lib/hefte';
 import { LernplanListe, useLernplaene } from '@/components/child/Lernplaene';
+import { AbgemachtListe } from '@/components/child/AbgemachtListe';
+import { ElternteilFrage } from '@/components/child/ElternteilFrage';
 import { openStripeUrl } from '@/utils/checkoutRedirect';
 import { useSyncShieldAttempts } from '@/hooks/useShieldAttempts';
 import { useScreenTimeRelease } from '@/hooks/useScreenTimeRelease';
@@ -491,6 +493,7 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
     return (
       <GoogleRoleSelection
         userId={user.id}
+        anbieter={user.app_metadata?.provider ?? 'unbekannt'}
         onComplete={(selectedRole, selectedGrade) => {
           setNeedsRoleSelection(false);
           // Reload profile with new role
@@ -616,6 +619,11 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
             </Button>
           </header>
 
+          {/* Aus Versehen ein Kinderkonto? Nur unbenutzte Konten, entscheidet die Datenbank (02.01.2027) */}
+          {!showOnboarding && !checkingParentLink && !hasParentLink && (
+            <ElternteilFrage kontoId={user.id} onGewechselt={loadProfile} />
+          )}
+
           {/* Klecksi begruesst (einmal am Tag winkt er), Antippen: naechster Satz */}
           {reise.geladen && klecksiModus.an && <KlecksiGruss kindId={user.id} lage={klecksiLage} stand={klecksiStand} />}
 
@@ -660,6 +668,9 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
               onStartSubject ? onStartSubject(klasse, fach, topicHint, planId) : onStartGame(klasse)
             }
           />
+
+          {/* Eigene Aufgaben der Eltern gegen Bildschirmzeit (02.01.2027) */}
+          <AbgemachtListe kindId={user.id} />
 
           {/* Adventskalender (1. bis 26. Dezember) */}
           {advent.zeit && advent.geladen && onStartAdvent && (
@@ -748,9 +759,6 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
   if (profile?.role === 'parent') {
     return (
       <div className="min-h-[100dvh] bg-background pt-safe-top">
-        {showOnboarding && (
-          <OnboardingTutorial role="parent" onComplete={handleOnboardingComplete} />
-        )}
         <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-3">
           {/* Testphase vorbei: eine ruhige Zeile mit Knopf */}
           {trialJustExpired && (

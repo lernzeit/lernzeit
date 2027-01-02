@@ -44,7 +44,9 @@ Danach ändert das Kind nichts mehr an der Sperre; jede Änderung (Ausnahmen „
 |---|---|---|---|
 | 1 | Kind | Löst Aufgaben, verdient Minuten (richtige Aufgaben × Sekunden je Fach) | automatisch |
 | 2 | Kind | Tippt auf der Start- oder Bildschirmzeit-Seite **„{n} Min. anfragen“**, optional eine Nachricht, bestätigt mit **„{n} Min. anfragen“** (ab 5 Minuten) | manuell (Kind) |
+| 2a | Kind | Oder: meldet eine Abmachung der Eltern („20 Minuten lesen“) auf dem Kind-Start als **„Erledigt“**. Daraus wird eine normale Anfrage mit dem Namen der Aufgabe, je Aufgabe und Tag höchstens einmal, höchstens bis zum Tageslimit (ab der Ausgabe nach dem 02.01.2027) | manuell (Kind) |
 | 3 | System | Mitteilung an die Eltern (Push `screen_time_request_new`) | automatisch |
+| 3a | System | Nach 45 Minuten ohne Antwort eine einzige Erinnerung an die Eltern, 8 bis 20:30 Uhr, höchstens eine am Tag je Kind, abschaltbar unter **Konto → „An offene Anfragen erinnern“**. Beim Kind steht „Noch keine Antwort. Frag deine Eltern am besten direkt.“ (ab der Ausgabe nach dem 02.01.2027) | automatisch |
 | 4 | Elternteil | Auf **Heute → Anfragen** den Knopf **„Genehmigen“** (oder „Ablehnen“) | **manuell (Eltern)** |
 | 5 | System | Genehmigung wird gespeichert, Mitteilung an das Kind (Push `screen_time_approved`) | automatisch |
 | 6 | Kinder-Handy | Sobald LernZeit läuft (Start, Rückkehr in die App, oder laufend per Echtzeit), bucht `gleicheFreigabenAb` die Genehmigung ein und setzt die Handyzeit des Tages neu (`setTagesbudget`) | **automatisch, aber erst wenn LernZeit auf dem Handy läuft** |
@@ -167,7 +169,8 @@ Seitdem gibt es den Hinweis „Handysperre ist aus“ in der Eltern-Ansicht, ein
 | Ziel | Weg | Beschriftung |
 |---|---|---|
 | Navigation unten | – | **Heute · Kinder · Abo · Konto** |
-| Kind anlegen und Einladungscode erzeugen | **Kinder** → Bereich „Kind einladen“ | Profil mit Name und Klassenstufe, dann Knopf **„Code erstellen“**; „Aktive Einladungen“; der Link ist 7 Tage gültig, der Code funktioniert auch von Hand |
+| Erstes Kind verbinden (ab dem Build nach dem 31.12.2026) | direkt nach der Registrierung | **„Wo lernt dein Kind?“** → **„Auf seinem eigenen Handy oder Tablet“** (Einwilligung, „Einladung senden“, QR-Code, Code) oder **„Auf diesem Gerät“** (Konto anlegen, „Jetzt an dein Kind übergeben“); „Später“ führt in die Übersicht |
+| Weiteres Kind einladen, Einladungscode erzeugen | **Kinder** → Bereich „Kind einladen“ | Einwilligung, dann Knopf **„Code erstellen“**; „Aktive Einladungen“; der Link ist 7 Tage gültig, der Code funktioniert auch von Hand |
 | Anfragen bearbeiten | **Heute → Anfragen** | **„Genehmigen“**, **„Ablehnen“**; Dialog: **„Genehmigen & Family Link öffnen“** (Android), **„Nur genehmigen (später freigeben)“**, **„Genehmigen“** (iPhone mit LernZeit-Sperre, Hinweis „LernZeit gibt die Zeit auf dem iPhone von … frei“) |
 | Leere Liste | Heute → Anfragen | „Keine offenen Anfragen“ |
 | Kind öffnen | **Kinder** → Kind antippen → Reiter **Übersicht · Regeln · Lernplan · Konto** | |

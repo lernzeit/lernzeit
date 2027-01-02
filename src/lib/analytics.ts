@@ -27,6 +27,7 @@ export type AnalyticsEventName =
   // Klick auf "Im App Store/Play Store oeffnen" (Leiste oben auf der Website).
   // Fuer Anzeigen, die zur App fuehren sollen, der eigentliche Erfolg.
   | 'app_store_click'
+  // Proberunde (seit 02.01.2027 auch in der App): position = app_start oder hero
   | 'demo_started'
   // Messung seit 04.10.2026 (Auftrag: warum registrieren sich Besucher nicht).
   // Abschnitt der Startseite zu mindestens 50 % sichtbar, einmal je Besuch.
@@ -42,13 +43,19 @@ export type AnalyticsEventName =
   // ersten Aufruf in diesem Tab.
   | 'page_leave'
   | 'demo_question_answered'
-  | 'demo_completed_cta_click'
+  // Proberunde zu Ende (klasse, richtig) und danach gewählter Weg zum Konto (rolle)
+  | 'demo_beendet'
+  | 'demo_konto'
   | 'sign_up_started'
   | 'sign_up_completed'
   | 'invitation_code_created'
   | 'invitation_code_redeemed'
   | 'invite_link_shared'
   | 'onboarding_step_viewed'
+  // „Wo lernt dein Kind?“ (31.12.2026): weg = eigenes_geraet, dieses_geraet, spaeter
+  | 'verbinden_weg'
+  // Aus Versehen angelegtes Kinderkonto wurde zum Elternkonto (02.01.2027)
+  | 'rolle_korrigiert'
   | 'child_linked'
   | 'first_learning_session'
   | 'screen_time_requested'
@@ -407,7 +414,7 @@ type Audience = 'parent' | 'child';
 let cachedAudience: { userId: string; audience: Audience } | null = null;
 
 function eventClaimsChild(properties: AnalyticsProperties): boolean {
-  return properties.role === 'child';
+  return properties.role === 'child' || properties.rolle === 'child';
 }
 
 async function resolveAudience(userId: string | null): Promise<Audience | null> {

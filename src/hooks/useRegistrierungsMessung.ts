@@ -6,7 +6,7 @@ import { trackBeimVerlassen, trackFireAndForget } from '@/lib/analytics';
  * Fehlermeldungen und Verlassen ohne Abschluss. Nie mit Eingaben — nur Name
  * des Schritts bzw. Typ des Fehlers.
  *
- * Schritte:  rolle_gewaehlt (mit rolle), oauth (mit anbieter),
+ * Schritte:  rolle_gewaehlt (mit rolle; nach Google/Apple aus GoogleRoleSelection, mit anbieter und uebernommen), oauth (mit anbieter),
  *            eingabe_begonnen, absenden
  * Fehler:    siehe `fehlerTyp`
  * Abbruch:   Tab verborgen oder Formular verlassen, solange "Registrieren"
