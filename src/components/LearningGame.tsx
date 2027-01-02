@@ -75,6 +75,9 @@ interface GameStats {
 // Default seconds per correct answer by subject
 const DEFAULT_SECONDS_PER_TASK = 60;
 
+/** Allererste Runde in einem Fach: zwei leichte Aufgaben zuerst. */
+const ERSTE_RUNDE: ('easy' | 'medium' | 'hard')[] = ['easy', 'easy', 'medium', 'medium', 'easy'];
+
 export const LearningGame: React.FC<LearningGameProps> = ({
   grade,
   subject,
@@ -105,14 +108,21 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     selectDifficultyForQuestion,
     generateDifficultySequence,
     isProfileLoaded,
+    bereit: schwierigkeitBereit,
+    ersteRunde,
     difficultyLevel,
   } = useAdaptiveDifficultySystem(subject, grade, user?.id || '');
 
   // Generate difficulty sequence once profile is loaded
   const adaptiveDifficultySequence = useMemo(() => {
+    if (!schwierigkeitBereit) return undefined;
+    // Allererste Runde in einem Fach: leicht anfangen, außer im Lernplan.
+    if (ersteRunde && mode === 'normal' && !topicHint) {
+      return Array.from({ length: totalQuestions }, (_, i) => ERSTE_RUNDE[i] ?? 'medium');
+    }
     if (!isProfileLoaded) return undefined;
     return generateDifficultySequence(totalQuestions);
-  }, [isProfileLoaded, generateDifficultySequence, totalQuestions]);
+  }, [schwierigkeitBereit, ersteRunde, mode, topicHint, isProfileLoaded, generateDifficultySequence, totalQuestions]);
 
   // Use preloader with adaptive difficulty sequence
   const istBerichtigung = mode === 'berichtigung';
@@ -132,7 +142,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     // on slower Chrome/WebView starts it can briefly report no user and would
     // otherwise load the bundled five-question demo set.
     demoMode,
-    enabled: !istBerichtigung && (demoMode || Boolean(user) || !isAuthLoading),
+    enabled: !istBerichtigung && (demoMode || ((Boolean(user) || !isAuthLoading) && (istAdvent || schwierigkeitBereit))),
   });
   // Berichtigung: die eigenen Fehler statt neuer Aufgaben (keine KI, kein Cache)
   const berichtigungsVorlader = useBerichtigungsVorlader(istBerichtigung ? berichtigung : undefined);

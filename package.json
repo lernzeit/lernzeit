@@ -21,6 +21,7 @@
     "typecheck": "tsc -b --noEmit",
     "test:release": "node scripts/test-screen-time-release.mjs",
     "test:streak": "node scripts/test-streak.mjs",
+    "test:schwierigkeit": "node scripts/test-schwierigkeit.mjs",
     "test:werbemessung": "node scripts/test-werbemessung.mjs",
     "test:premium-sperre": "node scripts/test-premium-sperre.mjs",
     "test:passwort-link": "node scripts/test-passwort-link.mjs",
