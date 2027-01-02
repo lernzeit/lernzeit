@@ -239,4 +239,14 @@ select test.gleich(public.agent_lage() -> 'abos' ->> 'aktiv', '1', 'Abos ohne Te
 select test.gleich(public.agent_lage() -> 'website_besucher', '[2, 1]'::jsonb, 'Besucher je Woche, jede Person einmal');
 select test.gleich(public.agent_lage() -> 'anmeldefehler_14_tage' -> 0, '{"fehler": "benutzername_vergeben", "anzahl": 2, "personen": 1}'::jsonb, 'Fehler mit Anzahl und Personen');
 reset role;
+-- ------------------------------------------------ Suchzahlen
+insert into public.suchzahlen (quelle, von, bis, daten, erstellt_am) values ('hand', '2026-10-01', '2026-12-31', '{"n":1}', now() - interval '1 day'), ('auto', '2026-12-01', '2026-12-28', '{"n":2}', now());
+set role authenticated;
+select test.scheitert($$select public.agent_suche()$$, '42501', 'Suchzahlen nicht ueber die App');
+select test.scheitert($$select * from public.suchzahlen$$, '42501', 'Tabelle Suchzahlen gesperrt');
+reset role;
+set role service_role;
+select test.gleich(public.agent_suche() -> 0 -> 'daten' ->> 'n', '2', 'Neuester Stand zuerst');
+select test.gleich(jsonb_array_length(public.agent_suche(5)), 2, 'Mehrere Staende');
+reset role;
 \echo ALLE TESTS BESTANDEN

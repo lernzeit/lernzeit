@@ -93,6 +93,8 @@ Supabase-Secrets gelöscht werden.
 - Beiträge für Facebook, Instagram und TikTok (Reels und Karussells): `npm run social:beitrag -- <datei>` (Anleitung `werbung/social/README.md`, Regeln `scripts/lib/beitrag-regeln.mjs`,
   `npm run test:social`). Kundenstimmen nur echt und mit Erlaubnis (`stimme` im JSON), nie erfunden (UWG, Anhang Nr. 23c). Dateien liegen auf `claude/social-medien-<Jahr>-q<n>` (`scripts/lege-medien-ab.sh`, nie nach `main`), veröffentlicht wird über Buffer.
 - Bild vor Text (31.12.2026): zuerst die Bild-Formate `suchbild`, `falten`, `haende` (`scripts/lib/beitrag-bildformate.mjs`); `falten` nutzt den Falt-Simulator der App.
+- Search Console: Funktion `suchzahlen` (Cron `suchzahlen-woechentlich`, Sa 03:41 UTC, Secret `SEARCH_CONSOLE_SCHLUESSEL` = JSON eines Google-Dienstkontos mit Leserecht) legt Zahlen in `suchzahlen` ab, gelesen mit
+  `agent_suche()` (nur Agenten). `scope: generativeAi` = Anzeigen in KI-Antworten, ohne Position. Zahlen nie ins Repo.
 - `nachfrage-mails` (Cron `nachfrage-taeglich` 16:41 UTC) fragt Eltern, die stecken geblieben sind, einmal, was gefehlt hat. Das ist Werbung im Sinne des UWG
   und nur nach § 7 Abs. 3 zulässig: Es bekommen sie nur Konten, die bei der Registrierung `NachfrageHinweis` gesehen haben (Metadatum `nachfrage_hinweis`),
   nie Kinder, höchstens zehn am Tag, Schalter „Abwanderung“. Wird der Hinweistext geändert, Datum in `NACHFRAGE_HINWEIS` und Datenschutz mitziehen.
