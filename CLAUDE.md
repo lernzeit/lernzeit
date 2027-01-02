@@ -13,7 +13,7 @@ Versionsnummer (Wunsch des Betreibers, 24.10.2026): Sobald es heißt „wir arbe
 setzt Claude die Version selbst hoch – iOS `IOS_MARKETING_VERSION` in `codemagic.yaml` (Apple nimmt keine
 Builds für eine schon freigegebene Version an). Schema: Fehlerbehebung/kleine Änderungen = dritte Stelle
 (2.1.0 → 2.1.1), neue Funktionen = zweite Stelle (2.1.x → 2.2.0), großer Umbau = erste Stelle. Stand:
-iOS 2.2.0 (29.10.2026, neue Funktion Knöpfe an Mitteilungen; 2.1.1 von Apple freigegeben). Android (`versionCode`/`versionName` in `android/app/build.gradle`, zuletzt 19 / 2.1.1, gebaut 24.10.2026 beim Betreiber, im Repo noch 18 / 2.0.1)
+iOS 2.3.0 (Ausgabe Januar 2027, Texte `docs/store-texte-2.3.0.md`; davor 2.2.0 vom 29.10.2026). Android (`versionCode`/`versionName` in `android/app/build.gradle`, zuletzt 19 / 2.1.1, gebaut 24.10.2026 beim Betreiber, im Repo noch 18 / 2.0.1)
 nur nach Rücksprache ändern – `android/` fasst Claude sonst nicht an.
 
 Folgen daraus:
