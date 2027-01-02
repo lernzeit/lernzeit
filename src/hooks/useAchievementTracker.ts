@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useAchievements } from '@/hooks/useAchievements';
 import { useStreak } from '@/hooks/useStreak';
 import { supabase } from '@/integrations/supabase/client';
+import { ladeLerntage } from '@/lib/streak';
 
 interface SessionAchievementData {
   userId: string;
@@ -32,81 +33,6 @@ export function useAchievementTracker(userId?: string) {
   const { updateProgress, reload: reloadAchievements } = useAchievements(userId, { suppressToast: true });
   const { streak, reload: reloadStreak } = useStreak(userId);
   const trackingInProgress = useRef(false);
-
-  /**
-   * Calculate fresh streak directly from database
-   */
-  const calculateFreshStreak = useCallback(async (uid: string): Promise<number> => {
-    try {
-      const [learningSessionsRes, gameSessionsRes] = await Promise.all([
-        supabase
-          .from('learning_sessions')
-          .select('session_date')
-          .eq('user_id', uid)
-          .order('session_date', { ascending: false }),
-        supabase
-          .from('game_sessions')
-          .select('session_date')
-          .eq('user_id', uid)
-          .order('session_date', { ascending: false })
-      ]);
-
-      const allDates = new Set<string>();
-      
-      if (learningSessionsRes.data) {
-        learningSessionsRes.data.forEach(session => {
-          if (session.session_date) {
-            const date = new Date(session.session_date).toISOString().split('T')[0];
-            allDates.add(date);
-          }
-        });
-      }
-
-      if (gameSessionsRes.data) {
-        gameSessionsRes.data.forEach(session => {
-          if (session.session_date) {
-            const date = new Date(session.session_date).toISOString().split('T')[0];
-            allDates.add(date);
-          }
-        });
-      }
-
-      const sortedDates = Array.from(allDates).sort((a, b) => b.localeCompare(a));
-      
-      if (sortedDates.length === 0) return 0;
-
-      const today = new Date().toISOString().split('T')[0];
-      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
-      const mostRecentDate = sortedDates[0];
-      if (mostRecentDate !== today && mostRecentDate !== yesterday) {
-        return 0;
-      }
-
-      let currentStreak = 0;
-      let checkDate = new Date();
-      
-      if (mostRecentDate === yesterday) {
-        checkDate = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      }
-
-      for (let i = 0; i < sortedDates.length; i++) {
-        const expectedDate = new Date(checkDate.getTime() - i * 24 * 60 * 60 * 1000)
-          .toISOString().split('T')[0];
-        
-        if (sortedDates[i] === expectedDate) {
-          currentStreak++;
-        } else {
-          break;
-        }
-      }
-
-      return currentStreak;
-    } catch (error) {
-      console.error('Error calculating fresh streak:', error);
-      return 0;
-    }
-  }, []);
 
   /**
    * Map frontend subject names to achievement category names
@@ -190,7 +116,7 @@ export function useAchievementTracker(userId?: string) {
       await new Promise(resolve => setTimeout(resolve, 100));
       
       // Get current streak from a fresh calculation
-      const streakValue = await calculateFreshStreak(userId);
+      const streakValue = (await ladeLerntage(userId))?.streak ?? 0;
       if (streakValue > 0) {
         console.log(`🔥 Tracking streak: ${streakValue} days (absolute)`);
         // For streak, use absolute mode - set to current streak value, don't increment

@@ -6,7 +6,7 @@
  * eingetrockneter Tintenklecks und ist oben auf dem Start nicht aktiv. Eine
  * Runde, und er ist wieder farbig.
  *
- * Rechnung (Tage, Pausentage) unveraendert aus useStreak/lib/streak.ts:
+ * Rechnung (Tage, Pausentage) aus useStreak/lib/streak.ts:
  * 1 Tag Pause = blass, 2 Tage = trocknet (die Kette laesst sich noch retten),
  * ab 3 Tagen = trocken, Kette bei 0.
  */

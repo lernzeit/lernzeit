@@ -201,6 +201,13 @@ export function beantworte(route, d) {
         }
       }
     }
+    // Lerntage in Folge aus den Beispielrunden (die echte Regel prueft scripts/test-lerntage.sh)
+    if (fn === 'lerntage_in_folge' && !d.rpc?.[fn]) {
+      let kind = null; try { kind = JSON.parse(q.postData() || '{}').p_kind; } catch { /* leer */ }
+      const runden = (d.game_sessions || []).filter((z) => z.user_id === kind).map((z) => z.session_date.slice(0, 10));
+      let streak = 0; while (runden.includes(tagIso(streak))) streak++;
+      return json([{ streak, inaktive_tage: 0, letzter_tag: runden.length ? [...runden].sort().pop() : null, runden_heute: runden.filter((t) => t === tagIso()).length }]);
+    }
     return json(d.rpc?.[fn] ?? null);
   }
 

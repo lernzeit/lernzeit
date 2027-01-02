@@ -861,31 +861,20 @@ async function sendChildLearningReminders(berlinHour: number, force = false) {
 }
 
 async function computeStreakInfo(userId: string): Promise<{ streak: number; inactiveDays: number; lastActivityDate: string | null; lastPushSentDate: string | null }> {
-  const [ls, gs, state] = await Promise.all([
-    supabase.from("learning_sessions").select("session_date").eq("user_id", userId).order("session_date", { ascending: false }).limit(200),
-    supabase.from("game_sessions").select("session_date").eq("user_id", userId).order("session_date", { ascending: false }).limit(200),
-    supabase.from("user_streak_states").select("streak_value, last_activity_date, last_push_sent_date").eq("user_id", userId).maybeSingle(),
+  // Gezählt wird in der Datenbank (lerntage_in_folge). Vorher: die letzten 200
+  // Runden geladen, das reichte bei 20 Runden am Tag nur zehn Tage zurück.
+  const [lerntage, state] = await Promise.all([
+    supabase.rpc("lerntage_in_folge", { p_kind: userId }),
+    supabase.from("user_streak_states").select("last_push_sent_date").eq("user_id", userId).maybeSingle(),
   ]);
-  const dates = new Set<string>();
-  for (const row of [...(ls.data ?? []), ...(gs.data ?? [])]) {
-    if (row.session_date) dates.add(new Date(row.session_date).toISOString().slice(0, 10));
-  }
-  if (!dates.size) return { streak: 0, inactiveDays: 0, lastActivityDate: null, lastPushSentDate: state.data?.last_push_sent_date ?? null };
-  const sorted = Array.from(dates).sort((a, b) => b.localeCompare(a));
-  const lastActivityDate = sorted[0];
-  const today = new Date().toISOString().slice(0, 10);
-  const inactiveDays = Math.max(0, Math.floor((new Date(`${today}T00:00:00Z`).getTime() - new Date(`${lastActivityDate}T00:00:00Z`).getTime()) / 86400000));
-  if (inactiveDays >= 3) return { streak: 0, inactiveDays, lastActivityDate, lastPushSentDate: state.data?.last_push_sent_date ?? null };
-  let streak = 0;
-  let cursor = new Date(`${lastActivityDate}T00:00:00Z`);
-  for (const d of sorted) {
-    const expected = cursor.toISOString().slice(0, 10);
-    if (d === expected) {
-      streak++;
-      cursor = new Date(cursor.getTime() - 86400000);
-    } else break;
-  }
-  return { streak: Math.max(streak, Number(state.data?.streak_value) || 0), inactiveDays, lastActivityDate, lastPushSentDate: state.data?.last_push_sent_date ?? null };
+  if (lerntage.error) console.error("lerntage_in_folge:", lerntage.error.message);
+  const zeile = lerntage.data?.[0];
+  return {
+    streak: zeile?.streak ?? 0,
+    inactiveDays: zeile?.inaktive_tage ?? 0,
+    lastActivityDate: zeile?.letzter_tag ?? null,
+    lastPushSentDate: state.data?.last_push_sent_date ?? null,
+  };
 }
 
 const REFERRAL_VARIANTS = [

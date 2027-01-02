@@ -432,6 +432,9 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   SMIL per `beginElement`), startet erst sichtbar, bei „Bewegung reduzieren“ sofort fertig. Ersetzt die Kästchen.
   Den Pinsel hält er in der Hand: `Klecksi`-Prop `pinsel` (Arm in Körperfarbe ohne Rand, schwingt per CSS
   `klecksi-malen`). Website-Bild `rundenende` zeigt ihn beim zweiten Feld (Attrappe trägt die Felder ein).
+- Lerntage in Folge zählt nur die Datenbank: `lerntage_in_folge()` (02.01.2027), genutzt von Kind, Eltern (`ladeLerntage`), Erfolgen und `send-push`.
+  Nie Runden laden und darin Tage zählen: 400 Runden reichen bei 20 am Tag nur 20 Tage zurück (74 Lerntage, Anzeige 19). `lerntage_absichern` trägt den
+  gerechneten Wert in `user_streak_states` ein, damit stimmen auch ältere Apps. Tests: `scripts/test-lerntage.sh`, `npm run build && npm run test:streak`.
 - Berichtigung: Runde aus `review_queue` (`useBerichtigung`, LearningGame `mode='berichtigung'`),
   richtig = `is_retired`. Supabase-Anfragen ohne `await`/`.then()` werden nie abgeschickt.
 - DELETE über das Supabase-MCP wartet auf Bestätigung und läuft in eine Zeitüberschreitung.

@@ -3386,6 +3386,15 @@ export type Database = {
       is_premium: { Args: { user_id: string }; Returns: boolean }
       ist_mein_kind: { Args: { p_kind: string }; Returns: boolean }
       ist_weihnachtszeit: { Args: { p_tag: string }; Returns: boolean }
+      lerntage_in_folge: {
+        Args: { p_kind: string; p_zeitzone?: string }
+        Returns: {
+          inaktive_tage: number
+          letzter_tag: string
+          runden_heute: number
+          streak: number
+        }[]
+      }
       lernplan_starten: { Args: { p_plan_id: string }; Returns: string }
       link_referral: { Args: { p_code: string }; Returns: Json }
       lz_nutzung_familien: {
