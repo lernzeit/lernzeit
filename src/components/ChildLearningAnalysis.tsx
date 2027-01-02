@@ -4,6 +4,8 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
+import { SUBJECT_GRADE_CONSTRAINTS } from '@/lib/category';
+import { lernquote, uebtVorklasse, type RundenErgebnis } from '@/lib/lernquote';
 import { usePremiumZugang } from '@/hooks/usePremiumZugang';
 import { PremiumFeature } from '@/components/PremiumGate';
 import { 
@@ -38,6 +40,8 @@ interface SubjectStats {
   sessionCount: number;
   trend: 'improving' | 'stable' | 'declining';
   errorCount: number;
+  /** Klasse, aus der das Kind gerade zusätzlich übt (Quote unter 75 %, siehe lib/lernquote.ts) */
+  vorklasse?: number;
 }
 
 interface WeeklyData {
@@ -142,7 +146,8 @@ const BEISPIEL_FAECHER: SubjectStats[] = [
 ];
 const BEISPIEL_EMPFEHLUNGEN = ['Mathematik: Brüche üben', 'Deutsch: Kommasetzung'];
 
-export function ChildLearningAnalysis({ childId, childName, childGrade = 4, onUpgrade }: ChildLearningAnalysisProps) {
+export function ChildLearningAnalysis({ childId, childName, childGrade: klasse, onUpgrade }: ChildLearningAnalysisProps) {
+  const childGrade = klasse ?? 4;
   const [subjectStats, setSubjectStats] = useState<SubjectStats[]>([]);
   const [weeklyData, setWeeklyData] = useState<WeeklyData[]>([]);
   const [overview, setOverview] = useState<OverviewStats | null>(null);
@@ -171,12 +176,12 @@ export function ChildLearningAnalysis({ childId, childName, childGrade = 4, onUp
       setLoading(true);
       setFehler(false);
 
-      const { data: sessions, error } = await Promise.race([
+      const { data: neuesteZuerst, error } = await Promise.race([
         supabase
           .from('game_sessions')
           .select('category, total_questions, correct_answers, time_spent, created_at')
           .eq('user_id', childId)
-          .order('created_at', { ascending: true })
+          .order('created_at', { ascending: false }) // höchstens 1.000 Zeilen kommen an: die neuesten
           .abortSignal(abbruch.signal),
         abgelaufen,
       ]);
@@ -189,7 +194,8 @@ export function ChildLearningAnalysis({ childId, childName, childGrade = 4, onUp
         return;
       }
 
-      if (!sessions || sessions.length === 0) {
+      const sessions = [...(neuesteZuerst ?? [])].reverse();
+      if (sessions.length === 0) {
         setSubjectStats([]);
         setOverview(null);
         return;
@@ -206,6 +212,17 @@ export function ChildLearningAnalysis({ childId, childName, childGrade = 4, onUp
         olderCorrect: number;
         olderTotal: number;
       }>();
+
+      // Je Fach die Runden, neueste zuerst: dieselbe Quote, nach der der Server den Stoff wählt
+      const jeFach = new Map<string, RundenErgebnis[]>();
+      (neuesteZuerst ?? []).forEach((s) => {
+        if (!s.category) return;
+        const fach = normalizeCategory(s.category);
+        jeFach.set(fach, [...(jeFach.get(fach) ?? []), s]);
+      });
+      const vorklasseIn = (fach: string): number | undefined =>
+        klasse && klasse > (SUBJECT_GRADE_CONSTRAINTS[fach]?.minGrade ?? 1) && uebtVorklasse(lernquote(jeFach.get(fach) ?? []))
+          ? klasse - 1 : undefined;
 
       // Wöchentliche Daten für Diagramm
       const weeklyMap = new Map<string, { correct: number; total: number }>();
@@ -289,7 +306,8 @@ export function ChildLearningAnalysis({ childId, childName, childGrade = 4, onUp
           avgTimePerQuestion: avgTime,
           sessionCount: data.sessionCount,
           trend,
-          errorCount: data.totalQuestions - data.correctAnswers
+          errorCount: data.totalQuestions - data.correctAnswers,
+          vorklasse: vorklasseIn(category)
         });
 
         totalQuestions += data.totalQuestions;
@@ -333,7 +351,7 @@ export function ChildLearningAnalysis({ childId, childName, childGrade = 4, onUp
       clearTimeout(zeitgrenze);
       if (nr === ladung.current) setLoading(false);
     }
-  }, [childId]);
+  }, [childId, klasse]);
 
   useEffect(() => {
     void loadAnalysis();
@@ -645,6 +663,9 @@ export function ChildLearningAnalysis({ childId, childName, childGrade = 4, onUp
                     <div className="text-xs text-muted-foreground">
                       <span>{stat.sessionCount} Übungseinheiten</span>
                     </div>
+                    {stat.vorklasse && (
+                      <p className="text-xs text-muted-foreground">Übt gerade auch Stoff aus Klasse {stat.vorklasse}.</p>
+                    )}
                   </div>
                 ))}
               </div>

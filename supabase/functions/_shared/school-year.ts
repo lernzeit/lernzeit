@@ -30,6 +30,8 @@
  * damit sie ohne laufende Edge Function testbar bleiben.
  */
 
+import { uebtVorklasse } from './lernquote.ts';
+
 /** Das Schuljahr beginnt im August. Monat 0 = August, 11 = Juli. */
 export function schoolYearMonth(now: Date = new Date()): number {
   return (now.getMonth() - 7 + 12) % 12;
@@ -58,6 +60,38 @@ export function previousGradeShare(now: Date = new Date()): number {
   return 0.15;
 }
 
+/** Unter dieser Quote ist das Kind ueberfordert. */
+export const QUOTE_UEBERFORDERT = 0.6;
+
+/**
+ * Anteil der Vorklasse nach Schuljahr UND danach, wie viel das Kind in diesem Fach zuletzt richtig hatte
+ * (`quote` aus lernquote.ts, null = zu wenige Aufgaben). Ziel sind drei von vier richtigen Aufgaben.
+ *
+ *   unter 40 %      mindestens 85 %
+ *   unter 60 %      mindestens 60 %
+ *   60 bis 74 %     mindestens 40 %, damit der Stoff nicht an einer einzigen Grenze hin und her springt
+ *   ab 75 %         wieder nur der Wert des Monats
+ *
+ * Der Monatswert ist immer die Untergrenze: Im September bleibt es bei 70 %.
+ */
+export function vorklassenAnteil(quote: number | null, now: Date = new Date()): number {
+  const monat = previousGradeShare(now);
+  if (quote === null || !uebtVorklasse(quote)) return monat;
+  if (quote < 0.4) return Math.max(monat, 0.85);
+  if (quote < QUOTE_UEBERFORDERT) return Math.max(monat, 0.6);
+  return Math.max(monat, 0.4);
+}
+
+/**
+ * Schwierigkeit fuer eine Aufgabe. Wo es keine Vorklasse gibt (Klasse 1 und das erste Jahr eines Fachs),
+ * bekommt ein ueberfordertes Kind stattdessen leichte Aufgaben.
+ */
+export function angepassteSchwierigkeit<T extends string>(
+  gewuenscht: T, grade: number, ersteKlasseImFach: number, quote: number | null,
+): T | 'easy' {
+  return quote !== null && quote < QUOTE_UEBERFORDERT && grade <= Math.max(1, ersteKlasseImFach) ? 'easy' : gewuenscht;
+}
+
 /**
  * Aus welcher Klassenstufe soll die naechste Frage stammen?
  *
@@ -72,9 +106,10 @@ export function effectiveGrade(
   grade: number,
   now: Date = new Date(),
   roll: number = Math.random(),
+  quote: number | null = null,
 ): number {
   if (!Number.isFinite(grade) || grade <= 1) return Math.max(1, Math.trunc(grade) || 1);
-  return roll < previousGradeShare(now) ? grade - 1 : grade;
+  return roll < vorklassenAnteil(quote, now) ? grade - 1 : grade;
 }
 
 /**

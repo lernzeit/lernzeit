@@ -489,6 +489,15 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   der ältesten 8 gestellten Fragen. Die App merkt sich 300 statt 100 Fragen je Klasse/Fach und schickt die letzten 150
   (wirkt erst mit dem nächsten App-Build).
 
+## Stoff nach Lernstand (Stand 02.01.2027)
+
+- `ai-question-generator` nimmt die Quote der letzten 30 Aufgaben je Kind und Fach aus `game_sessions` (ab 15 Aufgaben, `lernquote.ts`, wortgleich in
+  `src/lib/` und `_shared/`): Anteil Vorklasse unter 40 % mindestens 85 %, unter 60 % mindestens 60 %, bis 74 % mindestens 40 %, ab 75 % nur der
+  Monatswert (`vorklassenAnteil` in `school-year.ts`). Klasse 1 und erstes Jahr eines Fachs: unter 60 % leichte Aufgaben. Nie bei Lernplänen.
+  Grundlagen-Aufgaben folgen dann auch der Stoff-Klasse. Das Kind erfährt nichts, Eltern lesen „Übt gerade auch Stoff aus Klasse X.“ (Lernanalyse).
+- App: Die Runde wartet höchstens 3 s auf die gespeicherte Stufe (vorher startete sie immer mit 0,5). Allererste Runde im Fach: leicht, leicht, mittel,
+  mittel, leicht. Test: `npm run build && npm run test:schwierigkeit`.
+
 ## Erinnerung an offene Anfragen (Stand 02.01.2027)
 
 - Cron `anfragen-erinnern` (alle 15 Min.) → send-push `anfragen_erinnern` → SQL `anfragen_erinnern()` wählt aus und vermerkt `screen_time_requests.erinnert_am`

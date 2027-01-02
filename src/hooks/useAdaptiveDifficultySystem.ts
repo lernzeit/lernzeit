@@ -51,6 +51,10 @@ export function useAdaptiveDifficultySystem(
     help_requests: 0,
     streak_count: 0
   });
+  // Für welches Konto Profil und erste Runde geladen sind (auch nach einem Fehler). Vorher darf keine Runde laden:
+  // Bis 02.01.2027 startete sie mit der mittleren Stufe 0,5, bevor die gespeicherte Stufe des Kindes da war.
+  const [bereitFuer, setBereitFuer] = useState<string | null>(null);
+  const [ersteRunde, setErsteRunde] = useState(false);
   const [lastAdjustment, setLastAdjustment] = useState<DifficultyAdjustment | null>(null);
   const [behaviorPattern, setBehaviorPattern] = useState<AdaptiveBehaviorPattern | null>(null);
   const [isAdapting, setIsAdapting] = useState(false);
@@ -90,14 +94,20 @@ export function useAdaptiveDifficultySystem(
       return;
     }
 
+    // Scheitert das Laden, bleibt es leer: Sonst überschriebe das Rundenende die gespeicherte Stufe mit einer ab 0,5.
+    setDifficultyProfile(null);
     try {
-      const { data, error } = await supabase
-        .from('user_difficulty_profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('category', category)
-        .eq('grade', grade)
-        .maybeSingle();
+      const [{ data, error }, runden] = await Promise.all([
+        supabase
+          .from('user_difficulty_profiles')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('category', category)
+          .eq('grade', grade)
+          .maybeSingle(),
+        supabase.from('game_sessions').select('id').eq('user_id', userId).eq('category', category).limit(1),
+      ]);
+      setErsteRunde(!runden.error && runden.data?.length === 0);
 
       if (error && error.code !== 'PGRST116') {
         console.error('Failed to load difficulty profile:', error);
@@ -508,8 +518,13 @@ export function useAdaptiveDifficultySystem(
 
   // Initialize profile on mount
   useEffect(() => {
-    loadDifficultyProfile();
-  }, [loadDifficultyProfile]);
+    let aktuell = true;
+    const fertig = () => { if (aktuell) setBereitFuer(userId); };
+    // Hängt die Abfrage, beginnt die Runde nach 3 Sekunden trotzdem (Standardfolge).
+    const frist = setTimeout(fertig, 3000);
+    void loadDifficultyProfile().finally(fertig);
+    return () => { aktuell = false; clearTimeout(frist); };
+  }, [loadDifficultyProfile, userId]);
 
   return {
     // Profile & Metrics
@@ -535,6 +550,10 @@ export function useAdaptiveDifficultySystem(
     masteryLevel: difficultyProfile?.mastery_score || 0,
     learningTrend: difficultyProfile?.learning_velocity || 0,
     isProfileLoaded: difficultyProfile !== null,
+    /** Profil geladen oder gescheitert: Die Runde darf beginnen. */
+    bereit: bereitFuer === userId,
+    /** Noch keine Runde in diesem Fach. */
+    ersteRunde,
     
     // Session Statistics
     sessionStats: {
