@@ -51,6 +51,7 @@ const such = { schluessel: 'test-such', vorlage: 'suchbild', format: 'reel', zie
 pruefe('gutes Suchbild', grund(such).length === 0, JSON.stringify(grund(such)));
 bemaengelt('Suchbild: unbekanntes Motiv', mit(such, { inhalt: { motiv: 'hase' } }), 'motiv');
 bemaengelt('Bild-Format: Zeile zu lang', mit(such, { inhalt: { frage: 'Findest du unter allen diesen vielen bunten Figuren den einen ohne Hut?' } }), '42 Zeichen');
+bemaengelt('Abspann zu lang', mit(such, { inhalt: { abspann: 'LernZeit '.repeat(10) } }), 'abspann');
 bemaengelt('Bild-Format: Beschreibung zu lang', mit(such, { text: `${'Such mit deinem Kind. '.repeat(13)}Erstellt mit KI.` }), '260');
 bemaengelt('Falten: unbekanntes Modell', mit(such, { vorlage: 'falten', inhalt: { modell: 'elefant', frage: 'Was wird das?' } }), 'modell');
 pruefe('Falten', grund(mit(such, { vorlage: 'falten', inhalt: { modell: 'hund', frage: 'Was wird das?' } })).length === 0);
