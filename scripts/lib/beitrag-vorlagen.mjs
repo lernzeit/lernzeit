@@ -8,8 +8,9 @@
  * ruckelt nichts, egal wie schnell der Rechner ist.
  */
 import { readFileSync } from 'node:fs';
+import { bildformat, bildtoene } from './beitrag-bildformate.mjs';
 
-const FARBE = {
+export const FARBE = {
   tinte: '#1a2b6d', text: '#3d4763', leise: '#66708a', karo: '#dfe7f7', karoDunkel: '#b8c4e3', heft: '#f3f6fd',
   blau: '#2563eb', gruen: '#0b7a46', gruenHell: '#13c96a', rot: '#d4483b',
 };
@@ -18,7 +19,7 @@ export const GROESSE = { hoch: { breite: 1080, hoehe: 1350 }, reel: { breite: 10
 
 const roh = (s) => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 /** Text fuer HTML. Rechnungen, Einheiten und kurze Woerter mit Bindestrich brechen nicht um. */
-const esc = (s) => roh(s)
+export const esc = (s) => roh(s)
   .replace(/(\d) (?=[·:+\-−=x] ?[\d?])/g, '$1\u00a0')
   .replace(/([·:+\-−=x]) (?=[\d?])/g, '$1\u00a0')
   .replace(/(\d) (?=[%€°]|(?:kg|g|km|m|cm|l|ml|Uhr|Min\.|Minuten)\b)/g, '$1\u00a0')
@@ -46,7 +47,7 @@ export function klecksi(formen, stimmung, breite) {
     ${gesicht}</svg>`;
 }
 
-const marke = () => `<div class="marke"><img src="data:image/png;base64,${base64('public/pwa-192x192.png')}" alt=""><span>LernZeit</span></div>`;
+export const marke = () => `<div class="marke"><img src="data:image/png;base64,${base64('public/pwa-192x192.png')}" alt=""><span>LernZeit</span></div>`;
 
 const STIL = (g) => `
   @font-face { font-family: Jakarta; font-weight: 200 800; src: url(data:font/woff2;base64,${base64('public/fonts/plus-jakarta-sans-latin-wght-normal.woff2')}) format('woff2'); }
@@ -97,7 +98,7 @@ const HELFER = `
   window.bereit = document.fonts.ready.then(passeAn);
 `;
 
-const dokument = (g, inhalt, skript, stil = '') => `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>${STIL(g)}${stil}</style></head>
+export const dokument = (g, inhalt, skript, stil = '') => `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>${STIL(g)}${stil}</style></head>
 <body><div class="rand"></div>${inhalt}<script>${HELFER}${skript}</script></body></html>`;
 
 const HAKEN = `<svg class="haken" viewBox="0 0 168 168"><path id="haken" pathLength="1" d="M34 92 L70 130 L146 26"/></svg>`;
@@ -241,8 +242,12 @@ function chatBlatt(b, formen, reel) {
     .eltern { align-self: flex-end; background: ${FARBE.blau}; color: #fff; border: 4px solid ${FARBE.blau}; border-bottom-right-radius: .16em; }`);
 }
 
+/** Vorlagen, in denen das Bild den Beitrag traegt (beitrag-bildformate.mjs). */
+export const BILDFORMATE = ['suchbild', 'falten', 'haende'];
+
 /** Alle Blaetter eines Beitrags: [{html, groesse, reel, dauer}] */
-export function blaetter(b, formen) {
+export function blaetter(b, formen, falten) {
+  if (BILDFORMATE.includes(b.vorlage)) return [bildformat(b, formen, falten)];
   const bild = (html) => ({ html, groesse: GROESSE.hoch });
   if (b.vorlage === 'raetsel' && b.format === 'reel') return [{ html: raetselReel(b, formen), groesse: GROESSE.reel, dauer: RAETSEL.schluss }];
   if (b.vorlage === 'raetsel') return [1, 2].map((n) => bild(raetselBlatt(b, formen, n)));
@@ -252,8 +257,9 @@ export function blaetter(b, formen) {
   return [bild(chatBlatt(b, formen, false))];
 }
 
-/** Zeitpunkte fuer Toene: [{t, art}] mit art = tick | geschafft | blase */
-export function toene(b) {
+/** Zeitpunkte fuer Toene: [{t, art}] mit art = tick | geschafft | blase | papier */
+export function toene(b, falten) {
+  if (BILDFORMATE.includes(b.vorlage)) return bildtoene(b, falten);
   if (b.vorlage === 'raetsel') {
     const ticks = [];
     for (let t = RAETSEL.start; t < RAETSEL.ende - 0.1; t += 1) ticks.push({ t, art: 'tick' });

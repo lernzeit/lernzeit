@@ -13,6 +13,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { FALTMODELLE, SUCHMOTIVE, WELTEN } from './beitrag-bildformate.mjs';
 
 /** Laedt eine TypeScript-Datei des Projekts, damit es keine zweite Fassung gibt. */
 export async function ladeTs(pfad) {
@@ -26,8 +27,8 @@ export async function ladeTs(pfad) {
   }
 }
 
-export const VORLAGEN = ['raetsel', 'tipps', 'satz', 'chat'];
-export const FORMATE = { raetsel: ['karussell', 'reel'], tipps: ['karussell'], satz: ['bild'], chat: ['bild', 'reel'] };
+export const VORLAGEN = ['suchbild', 'falten', 'haende', 'raetsel', 'tipps', 'satz', 'chat'];
+export const FORMATE = { suchbild: ['reel'], falten: ['reel'], haende: ['reel'], raetsel: ['karussell', 'reel'], tipps: ['karussell'], satz: ['bild'], chat: ['bild', 'reel'] };
 export const ZIELGRUPPEN = ['eltern', 'jugendliche', 'familie'];
 
 /** Regeln aus ad-rules.ts, die auch hier einen Fehler bedeuten. */
@@ -66,7 +67,7 @@ const HINWEISE = [
 /** Alle Texte, die auf dem Bild oder im Video stehen. */
 export function bildtexte(b) {
   const i = b.inhalt ?? {};
-  return [i.oben, i.frage, ...(i.optionen ?? []), i.erklaerung, i.titel, i.notiz, i.satz, i.quelle, i.schluss,
+  return [i.oben, i.frage, i.abspann, ...(i.optionen ?? []), i.erklaerung, i.titel, i.notiz, i.satz, i.quelle, i.schluss,
     ...(i.punkte ?? []).flatMap((p) => [p.titel, p.text]), ...(i.nachrichten ?? []).map((n) => n.text)]
     .filter((t) => typeof t === 'string' && t.trim());
 }
@@ -136,6 +137,18 @@ export function pruefeBeitrag(b, pruefeMotiv) {
 
   // Aufbau je Vorlage
   const i = b.inhalt ?? {};
+  // Bild-Formate: hoechstens eine kurze Zeile auf dem Bild, das Bild erklaert sich selbst.
+  if (['suchbild', 'falten', 'haende'].includes(b.vorlage)) {
+    if (i.welt && !WELTEN[i.welt]) fehler.push(`welt: eine von ${Object.keys(WELTEN).join(', ')}.`);
+    if (i.frage && i.frage.length > 42) fehler.push(`${b.vorlage}: frage höchstens 42 Zeichen, das Bild soll wirken.`);
+    if (typeof i.abspann === 'string' && i.abspann.length > 80) fehler.push('abspann: höchstens 80 Zeichen.');
+    if (text.length > 260) fehler.push('text: bei Bild-Formaten höchstens 260 Zeichen.');
+  }
+  if (b.vorlage === 'suchbild' && !SUCHMOTIVE[i.motiv]) fehler.push(`suchbild: motiv eines von ${Object.keys(SUCHMOTIVE).join(', ')}.`);
+  if (b.vorlage === 'falten' && (!FALTMODELLE.includes(i.modell) || !i.frage)) fehler.push(`falten: frage und modell (${FALTMODELLE.join(', ')}) angeben.`);
+  if (b.vorlage === 'haende' && !(i.beispiele?.length === 2 && i.beispiele.every((n) => Number.isInteger(n) && n >= 2 && n <= 9) && i.beispiele[0] !== i.beispiele[1])) {
+    fehler.push('haende: beispiele sind zwei verschiedene ganze Zahlen von 2 bis 9.');
+  }
   if (b.vorlage === 'raetsel') {
     const o = i.optionen ?? [];
     if (!i.frage || i.frage.length > 120) fehler.push('raetsel: frage fehlt oder ist länger als 120 Zeichen.');
