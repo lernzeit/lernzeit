@@ -1976,6 +1976,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          anfrage_erinnerung: boolean
           app_stand: number | null
           avatar_color: string | null
           avatar_id: string | null
@@ -2001,6 +2002,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anfrage_erinnerung?: boolean
           app_stand?: number | null
           avatar_color?: string | null
           avatar_id?: string | null
@@ -2025,6 +2027,7 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          anfrage_erinnerung?: boolean
           app_stand?: number | null
           avatar_color?: string | null
           avatar_id?: string | null
@@ -2373,6 +2376,7 @@ export type Database = {
           child_id: string
           created_at: string
           earned_minutes: number
+          erinnert_am: string | null
           expires_at: string
           id: string
           parent_id: string
@@ -2387,6 +2391,7 @@ export type Database = {
           child_id: string
           created_at?: string
           earned_minutes: number
+          erinnert_am?: string | null
           expires_at?: string
           id?: string
           parent_id: string
@@ -2400,6 +2405,7 @@ export type Database = {
           child_id?: string
           created_at?: string
           earned_minutes?: number
+          erinnert_am?: string | null
           expires_at?: string
           id?: string
           parent_id?: string

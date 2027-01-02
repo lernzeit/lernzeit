@@ -3,6 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { alleZeilen, inGruppen, jeStueck } from "../_shared/abfragen.ts";
 import { anfrageMail, elternteilNeuMail, mitteilungAngekommen } from "../_shared/anfrage-mail.ts";
+import { erinnerungsText } from "../_shared/anfrage-erinnerung.ts";
 import { EINLADUNG_STUFE, EINLADUNG_TEXT, einladungErinnern, stufeOhneKind } from "../_shared/einladung-erinnerung.ts";
 import { nameFuerMail } from "../_shared/mail-text.ts";
 import { neuerSchluessel, sha256hex } from "../_shared/mitteilung-schluessel.ts";
@@ -244,6 +245,27 @@ async function handleEvent(event: string, body: Record<string, unknown>) {
           : { mitteilung, ...(await anfragePerMail(body, elternteil).catch((e) => ({ mail: false, reason: String(e) }))) });
       }
       return ergebnisse;
+    }
+    case "anfragen_erinnern": {
+      // Alle 15 Minuten (Cron anfragen-erinnern): Anfragen, die seit 45 Minuten offen sind, genau einmal. Die Datenbank wählt
+      // aus und vermerkt vor dem Senden – lieber eine Erinnerung zu wenig als zwei. Keine E-Mail: Die kam schon beim Eingang.
+      const { data: faellig, error } = await supabase.rpc("anfragen_erinnern");
+      if (error) throw error;
+      let erreicht = 0;
+      for (const a of (faellig ?? []) as Array<{ request_id: string; child_id: string; minuten: number; eltern: string[] }>) {
+        const text = erinnerungsText(await getChildName(a.child_id), a.minuten);
+        for (const elternteil of a.eltern) {
+          const knopf = await knopfDaten(elternteil, a.child_id, "anfrage", a.request_id, 24);
+          const mitteilung = await sendOneSignalPush({
+            userIds: [elternteil],
+            ...text,
+            data: { type: "screen_time_request_new", request_id: a.request_id, erinnerung: true, ...(knopf ?? {}) },
+            iosCategory: knopf ? "LZ_ANFRAGE" : undefined,
+          }).catch((e) => console.error("anfragen_erinnern:", String(e)));
+          if (mitteilungAngekommen(mitteilung)) erreicht++;
+        }
+      }
+      return { anfragen: (faellig ?? []).length, erreicht };
     }
     case "elternteil_neu": {
       // Ein weiteres Elternteil hat das Kind verknüpft (Trigger parent_child_relationships_elternteil_neu, 30.12.2026).

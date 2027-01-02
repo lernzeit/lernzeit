@@ -24,7 +24,7 @@ const vorMinuten = (min) => new Date(Date.now() - min * 60000).toISOString();
 const profil = (id, name, role, grade) => ({
   id, name, role, grade, avatar_id: null, avatar_color: null, username: role === 'child' ? 'mia' : null,
   created_at: '2026-09-01T10:00:00Z', updated_at: '2026-09-01T10:00:00Z', role_locked: true,
-  daily_push_enabled: true, daily_summary_hour: 18, learning_reminder_hour: 16, is_founding_family: false,
+  daily_push_enabled: true, anfrage_erinnerung: true, daily_summary_hour: 18, learning_reminder_hour: 16, is_founding_family: false,
   founding_family_at: null, last_platform: 'web', last_platform_at: null,
   // schon bewertet: keine Bitte um eine Store-Bewertung im Bild
   last_rating_prompt_at: '2026-09-20T10:00:00Z', rating_prompt_response: 'rated', referral_announce_sent_at: null,

@@ -24,6 +24,8 @@ const formatHour = (h: number) => `${h.toString().padStart(2, "0")}:00`;
 export function NotificationSettings({ userId, role }: NotificationSettingsProps) {
   const [enabled, setEnabled] = useState(true);
   const [summaryHour, setSummaryHour] = useState<number>(18);
+  /** Erinnerung an offene Anfragen; null = nicht geladen, dann nicht änderbar */
+  const [erinnern, setErinnern] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [children, setChildren] = useState<LinkedChild[]>([]);
@@ -37,12 +39,13 @@ export function NotificationSettings({ userId, role }: NotificationSettingsProps
       // Load own profile (toggle + summary hour for parents, reminder hour for children)
       const { data: profile } = await supabase
         .from("profiles")
-        .select("daily_push_enabled, daily_summary_hour, learning_reminder_hour")
+        .select("daily_push_enabled, daily_summary_hour, learning_reminder_hour, anfrage_erinnerung")
         .eq("id", userId)
         .maybeSingle();
 
       if (!cancelled && profile) {
         setEnabled((profile as any).daily_push_enabled ?? true);
+        setErinnern(profile.anfrage_erinnerung);
         if (role === "parent") {
           setSummaryHour((profile as any).daily_summary_hour ?? 18);
         } else {
@@ -102,6 +105,19 @@ export function NotificationSettings({ userId, role }: NotificationSettingsProps
         ? "Du erhältst wieder tägliche Push-Benachrichtigungen."
         : "Du erhältst keine täglichen Push-Benachrichtigungen mehr.",
     });
+  };
+
+  const handleErinnern = async (next: boolean) => {
+    setErinnern(next);
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ anfrage_erinnerung: next })
+      .eq("id", userId)
+      .select("id");
+    if (error || !data?.length) {
+      setErinnern(!next);
+      toast({ title: "Fehler", description: "Einstellung konnte nicht gespeichert werden.", variant: "destructive" });
+    }
   };
 
   const handleSummaryHourChange = async (value: string) => {
@@ -204,6 +220,27 @@ export function NotificationSettings({ userId, role }: NotificationSettingsProps
               </Select>
             )}
           </div>
+
+          {role === "parent" && (
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="anfrage-erinnerung" className="flex-1 cursor-pointer">
+                An offene Anfragen erinnern
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                  Einmal, wenn du nach 45 Minuten noch nicht geantwortet hast.
+                </span>
+              </Label>
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              ) : (
+                <Switch
+                  id="anfrage-erinnerung"
+                  checked={erinnern ?? false}
+                  disabled={erinnern === null}
+                  onCheckedChange={handleErinnern}
+                />
+              )}
+            </div>
+          )}
 
           <p className="text-xs text-muted-foreground">
             Wichtige Benachrichtigungen (z.&nbsp;B. Bildschirmzeit-Anfragen oder -Antworten) werden weiterhin sofort gesendet.

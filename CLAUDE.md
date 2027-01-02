@@ -489,6 +489,14 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   der ältesten 8 gestellten Fragen. Die App merkt sich 300 statt 100 Fragen je Klasse/Fach und schickt die letzten 150
   (wirkt erst mit dem nächsten App-Build).
 
+## Erinnerung an offene Anfragen (Stand 02.01.2027)
+
+- Cron `anfragen-erinnern` (alle 15 Min.) → send-push `anfragen_erinnern` → SQL `anfragen_erinnern()` wählt aus und vermerkt `screen_time_requests.erinnert_am`
+  im selben Schritt: offen, 45–120 Min. alt, 8–20:30 Uhr Berlin, einmal je Anfrage, höchstens einmal am Tag je Kind. Gleiche Knöpfe wie die erste
+  Mitteilung, keine E-Mail. `erinnert_am` = 1970 heißt: Anfrage von vor der Einführung. Abschalten: `profiles.anfrage_erinnerung` (`NotificationSettings`).
+- Kind: nach 45 Min. „Noch keine Antwort …“ (`lib/anfrageWartet.ts`, gleiche Grenze halten). Test: `scripts/test-anfrage-erinnern.sh`,
+  `npm run build && npm run test:anfrage-erinnerung`.
+
 ## Meldungen und App Review (Stand 17.10.2026)
 
 - „Melden“ unter jeder KI-Tutor-Antwort und an fremden Ideen/Kommentaren im Forum (Apple 1.2):

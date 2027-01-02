@@ -9,6 +9,7 @@ import { useEarnedMinutesTracker } from '@/hooks/useEarnedMinutesTracker';
 import { useScreenTimeLimit, TodayAchievementDetail } from '@/hooks/useScreenTimeLimit';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
+import { OHNE_ANTWORT_TEXT, useOhneAntwort } from '@/lib/anfrageWartet';
 
 interface EarnedTimeWidgetProps {
   userId: string;
@@ -65,6 +66,11 @@ export function EarnedTimeWidget({ userId, hasParentLink }: EarnedTimeWidgetProp
   );
   const olderPendingRequests = requests.filter(r => 
     r.status === 'pending' && !r.created_at.startsWith(today)
+  );
+
+  // Die Anfragen, von denen der Hinweis spricht: alle von heute, sonst die neueste ältere
+  const keineAntwort = useOhneAntwort(
+    (todayPendingRequests.length > 0 ? todayPendingRequests : latestPendingRequest ? [latestPendingRequest] : []).map((r) => r.created_at),
   );
 
   // Format date for display
@@ -232,7 +238,7 @@ export function EarnedTimeWidget({ userId, hasParentLink }: EarnedTimeWidgetProp
                 ? `${todayPendingRequests.length} Anfragen warten auf deine Eltern.`
                 : `Deine Anfrage über ${latestPendingRequest.requested_minutes} Min. wartet auf deine Eltern.`}
             </p>
-            <p className="text-muted-foreground">Du kannst in der Zwischenzeit weiterlernen.</p>
+            <p className="text-muted-foreground">{keineAntwort ? OHNE_ANTWORT_TEXT : 'Du kannst in der Zwischenzeit weiterlernen.'}</p>
             {olderPendingRequests.length > 0 && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Ältere: {olderPendingRequests.map((r) => `${formatDate(r.created_at)} (${r.requested_minutes} Min.)`).join(', ')}
