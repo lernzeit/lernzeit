@@ -8,6 +8,7 @@
  * Wie in beitrag-vorlagen.mjs ist jedes Bild eine Funktion der Zeit: window.render(t).
  */
 import { FARBE, GROESSE, dokument, esc, klecksi, marke } from './beitrag-vorlagen.mjs';
+import { RAETSELFORMATE, RZEIT, raetselformat, raetseltoene } from './beitrag-raetselformate.mjs';
 
 /** Woran man den einen erkennt; `alle` und `einer` sind Merkmale fuer figur(). */
 export const SUCHMOTIVE = {
@@ -215,6 +216,9 @@ export const ABSPANN = 2.6;
 export const ABSPANNTEXT = {
   suchbild: 'Gut hingeschaut! In LernZeit verdienen Kinder mit Aufgaben Handyzeit.',
   falten: 'Aufgaben lösen, Figuren sammeln, Handyzeit verdienen.',
+  streichholz: 'Knobeln lohnt sich: In LernZeit verdienen Kinder damit Handyzeit.',
+  taeuschung: 'Zweimal hinschauen lohnt sich. Auch bei Aufgaben in LernZeit.',
+  zaehlen: 'Richtig gezählt? In LernZeit verdienen Kinder mit Aufgaben Handyzeit.',
   haende: 'In LernZeit verdienen Kinder mit solchen Aufgaben Handyzeit.',
 };
 
@@ -238,9 +242,10 @@ export function bildformat(b, formen, falten) {
   return mitAbspann(grundformat(b, formen, falten), b, formen);
 }
 
-const grunddauer = (b, falten) => ({ suchbild: SUCHZEIT.schluss, haende: HAENDEZEIT.schluss }[b.vorlage] ?? faltplan(falten.MODELLE[b.inhalt.modell]).schluss);
+const grunddauer = (b, falten) => ({ streichholz: RZEIT.schluss, taeuschung: RZEIT.schluss, zaehlen: RZEIT.schluss, suchbild: SUCHZEIT.schluss, haende: HAENDEZEIT.schluss }[b.vorlage] ?? faltplan(falten.MODELLE[b.inhalt.modell]).schluss);
 
 function grundformat(b, formen, falten) {
+  if (RAETSELFORMATE.includes(b.vorlage)) return { html: raetselformat(b, formen, fuss, figur, wuerfel(b.schluessel)), groesse: GROESSE.reel, dauer: RZEIT.schluss };
   if (b.vorlage === 'suchbild') return { html: suchbild(b, formen), groesse: GROESSE.reel, dauer: SUCHZEIT.schluss };
   if (b.vorlage === 'haende') return { html: haende(b, formen), groesse: GROESSE.reel, dauer: HAENDEZEIT.schluss };
   return { html: faltreel(b, formen, falten), groesse: GROESSE.reel, dauer: faltplan(falten.MODELLE[b.inhalt.modell]).schluss };
@@ -253,6 +258,7 @@ export function bildtoene(b, falten) {
 }
 
 function grundtoene(b, falten) {
+  if (RAETSELFORMATE.includes(b.vorlage)) return raetseltoene();
   if (b.vorlage === 'suchbild') return [...Array.from({ length: 5 }, (_, n) => ({ t: SUCHZEIT.start + n, art: 'tick' })), { t: SUCHZEIT.ende, art: 'geschafft' }];
   if (b.vorlage === 'haende') return [{ t: HAENDEZEIT.erstes, art: 'blase' }, { t: HAENDEZEIT.loesung1, art: 'geschafft' }, { t: HAENDEZEIT.zweites, art: 'blase' }, ...[0, 1, 2].map((n) => ({ t: HAENDEZEIT.zweites + .5 + n, art: 'tick' })), { t: HAENDEZEIT.loesung2, art: 'geschafft' }];
   const { plan, fertig } = faltplan(falten.MODELLE[b.inhalt.modell]);
