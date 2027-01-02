@@ -120,6 +120,11 @@ for (let k = 1; k <= 10; k++) {
   }
 }
 pruefe('Alle Mathe-Aufgaben nachgerechnet, jede Auswahl hat genau eine richtige Antwort', schlecht.length === 0, schlecht.join('\n       '));
+{
+  const auswahl = (fach, text) => { const a = demoVorrat(3, fach).find((x) => x.text === text); return a && `${a.optionen.join(' ')} → ${a.loesung}`; };
+  pruefe('Rundungsaufgabe der Startseite', auswahl('math', 'Welche Zahl gerundet auf Zehner ergibt 80?') === '71 77 86 89 → 77');
+  pruefe('Großschreibung: nur ein Nomen zur Wahl, alles klein geschrieben', auswahl('german', 'Welches Wort schreibt man groß?') === 'schnell gelb hund lachen → hund');
+}
 pruefe('Keine Klasse bekommt Aufgaben einer anderen', demoVorrat(11, 'math').length === 0 && demoVorrat(6, 'math') !== demoVorrat(5, 'math'));
 
 for (let i = 0; i < 200; i++) {
