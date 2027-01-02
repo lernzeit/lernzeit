@@ -9,7 +9,6 @@ import { Switch } from '@/components/ui/switch';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
 import { 
   ChevronDown, 
@@ -42,7 +41,6 @@ import {
   DEFAULT_SECONDS_PER_TASK,
   DEFAULT_WEEKDAY_MAX_MINUTES,
   DEFAULT_WEEKEND_MAX_MINUTES,
-  describeStandard,
 } from '@/config/childSettings';
 
 interface ChildSettingsEditorProps {
@@ -53,6 +51,8 @@ interface ChildSettingsEditorProps {
   /** Gerät des Kindes (get_children_platforms bzw. Auswahl der Eltern); null = unbekannt. */
   kindPlattform?: ChildPlatform | null;
   onSettingsChanged?: () => void;
+  /** Ohne Premium: führt zum Reiter „Abo“ */
+  onUpgrade?: () => void;
 }
 
 interface ChildSettings {
@@ -129,7 +129,7 @@ const DEFAULT_SETTINGS: ChildSettings = {
   french_seconds_per_task: DEFAULT_SECONDS_PER_TASK,
 };
 
-export function ChildSettingsEditor({ childId, childName, parentId, currentGrade, kindPlattform = null, onSettingsChanged }: ChildSettingsEditorProps) {
+export function ChildSettingsEditor({ childId, childName, parentId, currentGrade, kindPlattform = null, onSettingsChanged, onUpgrade }: ChildSettingsEditorProps) {
   const [settings, setSettings] = useState<ChildSettings>(DEFAULT_SETTINGS);
   // Freiminuten wirken nur mit der LernZeit-Sperre; die kann die App des Kindes ab
   // HANDYSPERRE_FUER_ALLE_AB (oder das Kind ist freigeschaltet, useHandysperre.ts)
@@ -146,7 +146,6 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
   const [loading, setLoading] = useState(true);
   const [ladeFehler, setLadeFehler] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { toast } = useToast();
   const { isPremium, isTrialing } = usePremiumZugang();
   const hasPremiumAccess = isPremium || isTrialing;
   const [hasExplicitVisibility, setHasExplicitVisibility] = useState(false);
@@ -401,36 +400,6 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
 
   return (
     <div className="space-y-6">
-      {/* Nach Trial-Ende: gespeicherte Werte im Klartext gegenueberstellen */}
-      {!hasPremiumAccess && (() => {
-        const changed = SUBJECTS
-          .filter(s => settings[`${s.key}_seconds_per_task` as keyof ChildSettings] !== 30)
-          .map(s => {
-            const sec = settings[`${s.key}_seconds_per_task` as keyof ChildSettings] as number;
-            const label = sec % 60 === 0
-              ? `${sec / 60} ${sec === 60 ? 'Minute' : 'Minuten'}`
-              : `${sec} Sekunden`;
-            return `${s.name} auf ${label}`;
-          });
-        if (changed.length === 0) return null;
-        const list = changed.length === 1
-          ? changed[0]
-          : `${changed.slice(0, -1).join(', ')} und ${changed[changed.length - 1]}`;
-        return (
-          <div className="space-y-1 rounded-2xl bg-primary/5 p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-tinte">
-              <Crown className="h-4 w-4 text-primary" />
-              Deine Premium-Einstellungen sind pausiert
-            </p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Du hattest {list} pro Aufgabe eingestellt. Jetzt gilt wieder für alle Fächer der
-              Standard: {describeStandard()}.
-              Deine Einstellungen bleiben gespeichert und gelten sofort wieder, wenn du Premium aktivierst.
-            </p>
-          </div>
-        );
-      })()}
-
       <Gruppe titel="Klasse">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Label htmlFor={`klasse-${childId}`} className="text-sm font-semibold text-tinte">Klassenstufe</Label>
@@ -451,7 +420,7 @@ export function ChildSettingsEditor({ childId, childName, parentId, currentGrade
 
       <PremiumFeature
         featureName="Anpassbare Bildschirmzeit-Limits"
-        onUpgradeClick={() => toast({ title: "Upgrade zu Premium", description: "Diese Funktion ist nur für Premium-Nutzer verfügbar." })}
+        onUpgradeClick={onUpgrade}
       >
         <Gruppe titel="Bildschirmzeit am Tag" premium>
           <Zeile titel="Werktags" hinweis="höchstens">
