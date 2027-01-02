@@ -161,3 +161,10 @@ Der Betreiber hat Browser-Tags für Google Ads und Meta nach Einwilligung beschl
 `Datenschutz.tsx` (5.4, Dienstleisterliste, Kinder-Abschnitt) und der Hinweis in `WerbeEinwilligung.tsx` sind **nicht** von der Kanzlei
 geprüft. Zu klären: gemeinsame Verantwortlichkeit mit Meta (Art. 26), Wortlaut und Gestaltung der Einwilligung, Cookie-Laufzeiten,
 Drittlandübermittlung. Die frühere Abstimmung (serverseitig, kein Meta) ist in `docs/anwalt-nachlieferung.md` festgehalten.
+
+## Für die Kanzlei: Hinweis zur Nachfrage nach dem Wechsel zum Elternkonto (02.01.2027)
+
+Wer aus Versehen ein Kinderkonto angelegt hat und es zum Elternkonto macht, sieht den Hinweis nach § 7 Abs. 3 UWG erst beim Wechsel und
+bestätigt ihn mit „Verstanden“. Das Gesetz verlangt ihn „bei Erhebung der Adresse“; die Adresse ist da schon gespeichert. Zu klären: Reicht
+der Hinweis beim Wechsel? Wenn nicht, das Setzen von `nachfrage_hinweis` in `parent/RolleKorrigiertHinweis.tsx` entfernen; diese Konten
+bekommen dann nie eine Nachfrage.

@@ -3421,6 +3421,8 @@ export type Database = {
       }
     }
     Functions: {
+      rolle_frage_zeigen: { Args: never; Returns: boolean }
+      rolle_zu_eltern: { Args: never; Returns: boolean }
       abmachung_anlegen: {
         Args: { p_kind: string; p_minuten: number; p_titel: string; p_wochentage?: number[] | null }
         Returns: Json
