@@ -16,6 +16,7 @@ import { PASSWORT_LINK_ZIEL, PASSWORT_SEITE } from '@/lib/passwortLink';
 import { googleDirekterWeg, googleImAppBrowserGesperrt, googleNativ, googleWebAbschliessen, googleWebStarten } from '@/services/googleAnmeldung';
 import { track, trackFireAndForget } from '@/lib/analytics';
 import { translateError } from '@/utils/errorMessages';
+import { merkeRolle } from '@/lib/gewaehlteRolle';
 import { neueKinderAdresse } from '@/lib/kindangaben';
 import { fehlerTyp, useRegistrierungsMessung } from '@/hooks/useRegistrierungsMessung';
 import { Shield, Heart, Mail, Lock, User, GraduationCap, Gift, UserPlus, KeyRound, ChevronLeft, Check, Smartphone } from 'lucide-react';
@@ -123,6 +124,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
   const [role, setRole] = useState<'parent' | 'child' | null>(null);
   const [grade, setGrade] = useState<number>(1);
   const [loading, setLoading] = useState(false);
+  const [passwortFehlt, setPasswortFehlt] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
@@ -337,6 +339,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
+    merkeRolle(role); // GoogleRoleSelection wählt sie danach vor
     try {
       // Direkt bei Google, sobald eingerichtet (config/google.ts): Google zeigt
       // dann „lernzeit.app“ statt der Supabase-Adresse.
@@ -352,7 +355,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
         setLoading(false);
         return;
       }
-      // Role/grade/referral will be captured AFTER OAuth via GoogleRoleSelection.
+      // Klasse und Empfehlungs-Code fragt danach GoogleRoleSelection ab, die Rolle ist dort vorausgewählt.
       // Ab hier verlässt der Nutzer die Seite — beim Zurückkommen muss der
       // Ladezustand aufgelöst werden, sonst bleibt der Bildschirm gesperrt.
       oauthRedirectPending.current = true;
@@ -384,8 +387,9 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
 
   const handleAppleSignIn = async () => {
     setLoading(true);
+    merkeRolle(role); // GoogleRoleSelection wählt sie danach vor
     try {
-      // Role/grade/referral will be captured AFTER OAuth via GoogleRoleSelection.
+      // Klasse und Empfehlungs-Code fragt danach GoogleRoleSelection ab, die Rolle ist dort vorausgewählt.
       // On native iOS use the native Sign in with Apple dialog and pass the
       // identity token to Supabase (avoids the web redirect flow entirely).
       try {
@@ -487,6 +491,20 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
     if (error) return false;
     // If data is null/empty, username is available
     return !data;
+  };
+
+  /**
+   * Fehlt nur noch das Passwort, steht das sichtbar unter dem Feld statt in der Sprechblase des Browsers, die schnell
+   * verschwindet (02.01.2027).
+   */
+  const beiUngueltig = (e: React.FormEvent<HTMLFormElement>) => {
+    messung.browserFehler(e);
+    const feld = e.target as HTMLInputElement;
+    if (feld.type !== 'password' || !feld.validity.valueMissing) return;
+    if (e.currentTarget.querySelectorAll(':invalid').length > 1) return;
+    e.preventDefault();
+    setPasswortFehlt(true);
+    feld.focus();
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -1049,7 +1067,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setRole(null)}
+                    onClick={() => { setRole(null); setPasswortFehlt(false); }}
                     className="mt-2 text-xs text-primary hover:underline"
                   >
                     Rolle ändern
@@ -1091,7 +1109,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                     <span className="ml-2">Mit Apple registrieren</span>
                   </Button>
                   <p className="text-xs text-center text-muted-foreground">
-                    Rolle, Klassenstufe und Empfehlungs-Code werden im nächsten Schritt abgefragt.
+                    {role === 'parent' ? 'Einen Empfehlungs-Code kannst du im nächsten Schritt eintragen.' : 'Deine Klasse wählst du im nächsten Schritt.'}
                   </p>
                 </div>
 
@@ -1108,7 +1126,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                 <form
                   onSubmit={handleSignUp}
                   onFocusCapture={() => messung.schritt('eingabe_begonnen')}
-                  onInvalidCapture={messung.browserFehler}
+                  onInvalidCapture={beiUngueltig}
                   className="space-y-4"
                 >
                   <div className="space-y-2">
@@ -1208,13 +1226,16 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                             id="password-signup-nomail"
                             type="password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={(e) => { setPassword(e.target.value); setPasswortFehlt(false); }}
+                            aria-invalid={passwortFehlt}
+                            aria-describedby={passwortFehlt ? 'passwort-fehlt' : undefined}
                             required
-                            placeholder="••••••••"
+                            placeholder="Passwort ausdenken"
                             minLength={6}
                             className="pl-10 h-12 rounded-xl border-[1.5px] border-[var(--lp-karo-dunkel)] bg-white text-base focus-visible:border-[var(--lp-blau)] focus-visible:ring-2 focus-visible:ring-[var(--lp-blau)]/20 focus-visible:ring-offset-0"
                           />
                         </div>
+                        {passwortFehlt && <p id="passwort-fehlt" className="text-sm text-destructive" role="alert">Hier fehlt noch dein Passwort.</p>}
                         <p className="text-xs text-muted-foreground">Mindestens 6 Zeichen</p>
                       </div>
                     </div>
@@ -1248,13 +1269,16 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                             id="password-signup"
                             type="password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={(e) => { setPassword(e.target.value); setPasswortFehlt(false); }}
+                            aria-invalid={passwortFehlt}
+                            aria-describedby={passwortFehlt ? 'passwort-fehlt' : undefined}
                             required
-                            placeholder="••••••••"
+                            placeholder="Passwort ausdenken"
                             minLength={6}
                             className="pl-10 h-12 rounded-xl border-[1.5px] border-[var(--lp-karo-dunkel)] bg-white text-base focus-visible:border-[var(--lp-blau)] focus-visible:ring-2 focus-visible:ring-[var(--lp-blau)]/20 focus-visible:ring-offset-0"
                           />
                         </div>
+                        {passwortFehlt && <p id="passwort-fehlt" className="text-sm text-destructive" role="alert">Hier fehlt noch dein Passwort.</p>}
                         <p className="text-xs text-muted-foreground">Mindestens 6 Zeichen</p>
                       </div>
 

@@ -309,6 +309,8 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   (`nativeOAuth.ts`, 30.12.2026); Zugangsdaten in `de.lernzeit.app://`-Adressen nimmt die App nicht an.
 - Schalter in `config/google.ts` (Web, iOS-Client-ID, Android); aus = bisheriger Weg. Einrichtung
   in Google Cloud/Supabase: `docs/google-anmeldung.md`. Kein eigenes Budget für eine Supabase-Domain.
+- Rolle nach Google/Apple (02.01.2027): `AuthForm` merkt sie eine Stunde (`lib/gewaehlteRolle.ts`), `GoogleRoleSelection` wählt sie vor; ohne
+  gemerkte Rolle und ohne Klasse ist „Weiter“ gesperrt, nie ein Standardwert. Test: `npm run build && npm run test:rollenwahl`.
 - Im Facebook-/Instagram-Browser sperrt Google jede Anmeldung, Apple verlangt Passwort und Zwei-Faktor-Code.
   Registrieren dort (23.10.2026, `InDerAppRegistrieren` in `AuthForm`): ganz oben „In der App registrieren“ (iPhone
   App Store, Android Google Play mit `utm_source=meta_iab`, Stelle `anmeldung_iab`), darunter E-Mail, Apple zuletzt;
