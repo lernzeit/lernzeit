@@ -491,6 +491,7 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
     return (
       <GoogleRoleSelection
         userId={user.id}
+        anbieter={user.app_metadata?.provider ?? 'unbekannt'}
         onComplete={(selectedRole, selectedGrade) => {
           setNeedsRoleSelection(false);
           // Reload profile with new role

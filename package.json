@@ -26,6 +26,7 @@
     "test:passwort-link": "node scripts/test-passwort-link.mjs",
     "test:antwort-sperre": "node scripts/test-antwort-sperre.mjs",
     "test:kind-verbinden": "node scripts/test-kind-verbinden.mjs",
+    "test:rollenwahl": "node scripts/test-rollenwahl.mjs",
     "test:speichern": "node scripts/test-speichern.mjs",
     "test:lernplan": "node scripts/test-lernplan.mjs",
     "test:reise": "node scripts/test-reise.mjs",
