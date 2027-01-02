@@ -243,7 +243,7 @@ function chatBlatt(b, formen, reel) {
 }
 
 /** Vorlagen, in denen das Bild den Beitrag traegt (beitrag-bildformate.mjs). */
-export const BILDFORMATE = ['suchbild', 'falten', 'haende'];
+export const BILDFORMATE = ['suchbild', 'falten', 'haende', 'streichholz', 'taeuschung', 'zaehlen'];
 
 /** Alle Blaetter eines Beitrags: [{html, groesse, reel, dauer}] */
 export function blaetter(b, formen, falten) {

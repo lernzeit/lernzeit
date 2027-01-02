@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FALTMODELLE, SUCHMOTIVE, WELTEN } from './beitrag-bildformate.mjs';
+import { RAETSELFORMATE, pruefeRaetselformat } from './beitrag-raetselformate.mjs';
 
 /** Laedt eine TypeScript-Datei des Projekts, damit es keine zweite Fassung gibt. */
 export async function ladeTs(pfad) {
@@ -27,8 +28,8 @@ export async function ladeTs(pfad) {
   }
 }
 
-export const VORLAGEN = ['suchbild', 'falten', 'haende', 'raetsel', 'tipps', 'satz', 'chat'];
-export const FORMATE = { suchbild: ['reel'], falten: ['reel'], haende: ['reel'], raetsel: ['karussell', 'reel'], tipps: ['karussell'], satz: ['bild'], chat: ['bild', 'reel'] };
+export const VORLAGEN = ['suchbild', 'falten', 'haende', ...RAETSELFORMATE, 'raetsel', 'tipps', 'satz', 'chat'];
+export const FORMATE = { suchbild: ['reel'], falten: ['reel'], haende: ['reel'], streichholz: ['reel'], taeuschung: ['reel'], zaehlen: ['reel'], raetsel: ['karussell', 'reel'], tipps: ['karussell'], satz: ['bild'], chat: ['bild', 'reel'] };
 export const ZIELGRUPPEN = ['eltern', 'jugendliche', 'familie'];
 
 /** Regeln aus ad-rules.ts, die auch hier einen Fehler bedeuten. */
@@ -138,7 +139,8 @@ export function pruefeBeitrag(b, pruefeMotiv) {
   // Aufbau je Vorlage
   const i = b.inhalt ?? {};
   // Bild-Formate: hoechstens eine kurze Zeile auf dem Bild, das Bild erklaert sich selbst.
-  if (['suchbild', 'falten', 'haende'].includes(b.vorlage)) {
+  if (RAETSELFORMATE.includes(b.vorlage)) fehler.push(...pruefeRaetselformat(b));
+  if (['suchbild', 'falten', 'haende', ...RAETSELFORMATE].includes(b.vorlage)) {
     if (i.welt && !WELTEN[i.welt]) fehler.push(`welt: eine von ${Object.keys(WELTEN).join(', ')}.`);
     if (i.frage && i.frage.length > 42) fehler.push(`${b.vorlage}: frage höchstens 42 Zeichen, das Bild soll wirken.`);
     if (typeof i.abspann === 'string' && i.abspann.length > 80) fehler.push('abspann: höchstens 80 Zeichen.');

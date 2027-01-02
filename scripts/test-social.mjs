@@ -50,6 +50,12 @@ const such = { schluessel: 'test-such', vorlage: 'suchbild', format: 'reel', zie
   text: 'Wie viele Sekunden hast du gebraucht?\n\nErstellt mit KI.', inhalt: { motiv: 'huetchen', welt: 'silvester' } };
 pruefe('gutes Suchbild', grund(such).length === 0, JSON.stringify(grund(such)));
 bemaengelt('Suchbild: unbekanntes Motiv', mit(such, { inhalt: { motiv: 'hase' } }), 'motiv');
+const holz = mit(such, { vorlage: 'streichholz', inhalt: { start: '5+7=2', ziel: '9-7=2' } });
+pruefe('Streichholz mit einer Lösung', grund(holz).length === 0, JSON.stringify(grund(holz)));
+bemaengelt('Streichholz: falsche Lösung', mit(such, { vorlage: 'streichholz', inhalt: { start: '5+7=2', ziel: '5+7=12' } }), 'nicht mit einem');
+bemaengelt('Streichholz: mehrere Lösungen verschwiegen', mit(such, { vorlage: 'streichholz', inhalt: { start: '6+4=4', ziel: '0+4=4' } }), 'mehrere');
+bemaengelt('Zählen: zu viele', mit(such, { vorlage: 'zaehlen', inhalt: { farbe: 'blau', anzahl: 20 } }), 'anzahl');
+bemaengelt('Täuschung unbekannt', mit(such, { vorlage: 'taeuschung', inhalt: { art: 'x' } }), 'art');
 bemaengelt('Bild-Format: Zeile zu lang', mit(such, { inhalt: { frage: 'Findest du unter allen diesen vielen bunten Figuren den einen ohne Hut?' } }), '42 Zeichen');
 bemaengelt('Abspann zu lang', mit(such, { inhalt: { abspann: 'LernZeit '.repeat(10) } }), 'abspann');
 bemaengelt('Bild-Format: Beschreibung zu lang', mit(such, { text: `${'Such mit deinem Kind. '.repeat(13)}Erstellt mit KI.` }), '260');

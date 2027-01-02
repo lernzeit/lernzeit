@@ -98,7 +98,7 @@ try {
           '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-g', '60', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2',
           '-shortest', '-movflags', '+faststart', datei], { stdio: 'inherit' });
         // Titelbild: beim Raetsel die offene Frage, sonst das fertige Bild.
-        await seite.evaluate((t) => window.render(t), { raetsel: 1.2, suchbild: 1.2, haende: 4.6 }[beitrag.vorlage] ?? 1000);
+        await seite.evaluate((t) => window.render(t), { raetsel: 1.2, suchbild: 1.2, streichholz: 1.2, taeuschung: 1.2, zaehlen: 1.2, haende: 4.6 }[beitrag.vorlage] ?? 1000);
         await seite.screenshot({ path: join(ziel, 'titel.jpg'), type: 'jpeg', quality: 90 });
         dateien.push(datei, join(ziel, 'titel.jpg'));
       } finally {
