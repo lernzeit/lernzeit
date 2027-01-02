@@ -1,7 +1,7 @@
 -- Einen API-Ausloeser gibt es nur fuer Claude-Code-Aufgaben, nicht fuer die geplanten Aufgaben der einzelnen Agenten.
 -- Deshalb startet eine gemeinsame Aufgabe „LernZeit-Agenten: Sofortstart“; der Agent steht im Text des Aufrufs.
 -- Ein Token fuer alle im Vault: agent_start. Der Agent Kommentare braucht den PC und bleibt beim Zeitplan.
-delete from public.agenten_start where agent = 'kommentare';
+update public.agenten_start set hoechstens_am_tag = 0 where agent = 'kommentare';
 update public.agenten_start set adresse = 'https://api.anthropic.com/v1/claude_code/routines/trig_01Cw6ipCyuGBqASjs4Hcjj5h/fire';
 
 create or replace function public.agenten_wecken() returns int
