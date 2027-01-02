@@ -56,20 +56,14 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { demoAntworten } from './lib/demo-aufgaben.mjs';
 import { FORMATE, rendereKarte, starteBrowser } from './lib/karte.mjs';
 
 const ZIEL = 'werbung/material';
 const ADRESSE = 'http://127.0.0.1:4173';
 
-/** Klasse 3, Mathe — wortgleich aus src/data/demoQuestions.ts. */
-const ANTWORT = {
-  'Wie viel ist 7 · 6?': '42',
-  'Wie viel ist 125 + 78?': '203',
-  'Wie viel ist 56 : 8?': '7',
-  'Wie viel ist 9 · 8?': '72',
-  'Wie viel ist 300 - 145?': '155',
-  'Welche Zahl gerundet auf Zehner ergibt 80?': '77',
-};
+/** Klasse 3, Mathe, aus dem Vorrat der Proberunde */
+const ANTWORT = await demoAntworten(3);
 
 /** Lesezeit fuer die Einstiegskarte: gut 18 Zeichen je Sekunde, mindestens 3 s. */
 const lesezeit = (text) => Math.max(3, Math.min(5, text.length / 18));
@@ -130,7 +124,7 @@ try {
   // Klassenwahl erscheint — im fertigen Video ist davon nichts zu sehen.
   await page.goto(`${ADRESSE}/start`, { waitUntil: 'networkidle' });
   for (let versuch = 1; ; versuch++) {
-    await page.getByRole('button', { name: 'Demo ausprobieren' }).click();
+    await page.getByRole('button', { name: 'Erste Runde ausprobieren' }).click();
     try {
       await page.getByText('Klasse 1 – 4').waitFor({ timeout: 3000 });
       break;
@@ -139,7 +133,6 @@ try {
     }
   }
   await page.getByRole('button', { name: 'Klasse 3', exact: true }).click();
-  await page.getByText('Mathe', { exact: true }).first().click();
   await page.waitForFunction(
     (fragen) => fragen.some((f) => document.body.innerText.includes(f)),
     Object.keys(ANTWORT),

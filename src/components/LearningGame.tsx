@@ -61,7 +61,9 @@ interface LearningGameProps {
   advent?: { tag: number; faecher: string[] };
   /** Adventskalender nicht geschafft: neue Runde fuer dasselbe Tuerchen */
   onNochmal?: () => void;
+  /** Proberunde ohne Konto: feste Aufgaben, kein Netz, nichts wird gespeichert */
   demoMode?: boolean;
+  onDemoKonto?: (rolle: 'parent' | 'child') => void;
 }
 
 interface GameStats {
@@ -90,7 +92,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   berichtigung,
   advent,
   onNochmal,
-  demoMode = false
+  demoMode = false,
+  onDemoKonto,
 }) => {
   const { user, loading: isAuthLoading } = useAuth();
   const { saveSession, isSaving } = useGameSessionSaver();
@@ -319,7 +322,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   // App verlassen, während die Aufgabe offen ist (z. B. um nachzuschlagen):
   // ab 5 Sekunden bringt diese Aufgabe keine Zeit (lib/appVerlassen.ts).
   useEffect(() => {
-    if (!question || hasAnswered || isInitialLoading || ohneZeit) return;
+    if (!question || hasAnswered || isInitialLoading || ohneZeit || demoMode) return;
     let wegAb: number | null = document.visibilityState === 'hidden' ? Date.now() : null;
     const wechsel = () => {
       if (document.visibilityState === 'hidden') {
@@ -334,7 +337,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     };
     document.addEventListener('visibilitychange', wechsel);
     return () => document.removeEventListener('visibilitychange', wechsel);
-  }, [question, hasAnswered, isInitialLoading, ohneZeit]);
+  }, [question, hasAnswered, isInitialLoading, ohneZeit, demoMode]);
 
   // Initialize answer state when question changes and scroll to top
   useEffect(() => {
@@ -585,7 +588,8 @@ export const LearningGame: React.FC<LearningGameProps> = ({
     // solange richtig geantwortet wird. Die erste Stufe in validate-answer
     // rechnet ohne Modell nach.
     // Entscheidet in Französisch allein der Akzent, steht das Ergebnis schon fest.
-    if (!correct && hasUserInput && !nurAkzentFalsch) {
+    // Proberunde: geht ohne Netz, und die Antwort eines Gastes verlässt das Gerät nicht.
+    if (!correct && hasUserInput && !nurAkzentFalsch && !demoMode) {
       try {
         setIsValidatingAnswer(true);
         const { data, error } = await supabase.functions.invoke('validate-answer', {
@@ -856,7 +860,12 @@ export const LearningGame: React.FC<LearningGameProps> = ({
       // Game complete - show completion screen and save to DB
       pauseTimer(); // Make sure timer is paused
       setShowCompletionScreen(true);
-      
+
+      if (demoMode) {
+        trackFireAndForget('demo_beendet', { klasse: grade, richtig: score });
+        return;
+      }
+
       // Adventskalender: nur das Tuerchen pruefen, keine Runde speichern
       // (keine Zeit, Tinte, Reise, Erfolge, kein Streak)
       if (istAdvent) {
@@ -1116,12 +1125,9 @@ export const LearningGame: React.FC<LearningGameProps> = ({
           istBerichtigung={istBerichtigung}
           onContinue={handleCompletionContinue}
           demoMode={demoMode}
-          onDemoSignUp={() => {
-            // Eigenes Ereignis statt landing_cta_click: Der Absprung aus der
-            // fertig gespielten Demo ist die aussagekraeftigste Stelle der
-            // Landingpage und soll sich getrennt auswerten lassen.
-            trackFireAndForget('demo_completed_cta_click', { score, totalQuestions });
-            window.location.assign('/?auth=true');
+          onDemoKonto={(rolle) => {
+            trackFireAndForget('demo_konto', { rolle });
+            onDemoKonto?.(rolle);
           }}
         />
         
@@ -1543,7 +1549,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
               {hasAnswered && (
                 <div className="space-y-3">
                   {/* Report Button - für Klasse 5+, auch bei richtiger Antwort */}
-                  {grade > 4 && question && (
+                  {grade > 4 && question && !demoMode && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -1555,7 +1561,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                     </Button>
                   )}
                   {/* KI-Tutor - only for teen */}
-                  {grade > 4 && !isCorrect && question && (
+                  {grade > 4 && !isCorrect && question && !demoMode && (
                     <div className="mt-3 pt-3 border-t border-karo">
                       {isPremium ? (
                         <Button
@@ -1582,7 +1588,7 @@ export const LearningGame: React.FC<LearningGameProps> = ({
                     </div>
                   )}
                   {/* Emoji Feedback Buttons - only for teen */}
-                  {grade > 4 && (
+                  {grade > 4 && !demoMode && (
                     <div className="mt-3 pt-3 border-t border-border">
                       <p className="text-xs text-center mb-2 text-muted-foreground">Wie fandest du die Frage?</p>
                       <div className="flex gap-1.5 justify-center">

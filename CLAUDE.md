@@ -112,6 +112,16 @@ Supabase-Secrets gelöscht werden.
   8–20 Uhr, statt der Erinnerungen nach 24/72 Stunden. Regeln `_shared/einladung-erinnerung.ts`, gemerkt als Stufe 3 in `parent_link_reminders`.
 - Test: `npm run build && npm run test:kind-verbinden`. SQL: `scripts/test-einladung.sh`.
 
+## Proberunde vor der Registrierung (Stand 02.01.2027)
+
+- App-Start ohne Konto: „Erste Runde ausprobieren“ und „Ich habe schon ein Konto“; auf der Website steht die Proberunde vor „Kostenlos registrieren“.
+  Klasse antippen startet fünf Aufgaben (`GradeSelector`, Mathe oder Deutsch), Ende in `GameCompletionScreen`, danach `AuthForm` mit `vorgabe`
+  (Rolle, Klasse). Nichts wird gutgeschrieben („Das wären …“, `lib/proberunde.ts`).
+- Ohne KI und ohne Netz: Vorrat fest in `data/demoMathe.ts` und `demoDeutsch.ts`, je Klasse und Fach mindestens 12. Im `demoMode` kein Serveraufruf außer den
+  Ereignissen `demo_started` (position app_start/hero), `demo_question_answered`, `demo_beendet`, `demo_konto`. Die RPC `get_demo_questions` nutzen nur noch alte Stände.
+- Niemand prüft nach: Getippt wird nur, was genau eine richtige Schreibweise hat. Neue Mathe-Formulierung = Rechenweg im Test ergänzen.
+  Test: `npm run build && npm run test:proberunde` (`NUR_VORRAT=1` nur die Aufgaben).
+
 ## Messung der Website (Stand 04.10.2026)
 
 - Events gehen nur in `analytics_events` (keine Cookies, kein Drittanbieter). Gemessen wird
@@ -314,7 +324,7 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
 - Schalter in `config/google.ts` (Web, iOS-Client-ID, Android); aus = bisheriger Weg. Einrichtung
   in Google Cloud/Supabase: `docs/google-anmeldung.md`. Kein eigenes Budget für eine Supabase-Domain.
 - Rolle nach Google/Apple (02.01.2027): `AuthForm` merkt sie eine Stunde (`lib/gewaehlteRolle.ts`), `GoogleRoleSelection` wählt sie vor; ohne
-  gemerkte Rolle und ohne Klasse ist „Weiter“ gesperrt, nie ein Standardwert. Test: `npm run build && npm run test:rollenwahl`.
+  gemerkte Rolle und ohne Klasse (gemerkt nur, wenn selbst gewählt) ist „Weiter“ gesperrt, nie ein Standardwert. Test: `npm run build && npm run test:rollenwahl`.
 - Im Facebook-/Instagram-Browser sperrt Google jede Anmeldung, Apple verlangt Passwort und Zwei-Faktor-Code.
   Registrieren dort (23.10.2026, `InDerAppRegistrieren` in `AuthForm`): ganz oben „In der App registrieren“ (iPhone
   App Store, Android Google Play mit `utm_source=meta_iab`, Stelle `anmeldung_iab`), darunter E-Mail, Apple zuletzt;

@@ -119,6 +119,19 @@ try {
     await b.ctx.close();
   });
 
+  await lauf('Kind, Klasse schon gewählt', async () => {
+    const b = await besuch();
+    await b.rolle(/Ich bin ein Kind/).click();
+    await b.page.locator('form select').selectOption('6');
+    await b.knopf('Mit Google registrieren').click();
+    await b.frage();
+    pruefe('Kind: im Formular gewählte Klasse ist vorausgewählt', (await b.page.locator('button[aria-pressed="true"]').getAttribute('aria-label')) === 'Klasse 6');
+    await b.knopf('Weiter').click();
+    await b.gespeichert();
+    pruefe('Kind: mit Klasse 6 gespeichert', b.profil[0]?.role === 'child' && b.profil[0]?.grade === 6);
+    await b.ctx.close();
+  });
+
   await lauf('Ohne gemerkte Rolle', async () => {
     const b = await besuch();
     // Reiter „Anmelden“ mit einem Google-Konto, das es noch nicht gab; eine alte Wahl im Speicher zählt dann nicht

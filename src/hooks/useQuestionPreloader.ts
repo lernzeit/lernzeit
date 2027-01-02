@@ -1,7 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Capacitor } from '@capacitor/core';
-import { fetchDemoQuestions } from '@/data/demoQuestionSource';
+import { getDemoQuestions } from '@/data/demoQuestions';
 import { questionSignature } from '@/utils/questionSignature';
 import { purgeDemoQuestionStorage } from '@/utils/demoQuestionPurge';
 import {
@@ -521,22 +520,18 @@ export const useQuestionPreloader = ({
     // A second useAuth instance can resolve later in Chrome/Capacitor than the
     // parent route. Verify the client session here so an authenticated learner
     // can never receive the fixed demo pool because of that timing race.
-    // Der statische Demo-Pool existiert nur für die Landingpage im Browser.
-    // In der nativen App darf er niemals greifen.
-    if (demoMode && !Capacitor.isNativePlatform()) {
+    // Seit 02.01.2027 auch in den Apps (Proberunde vor der Registrierung), immer
+    // aus dem eingebauten Vorrat: ohne KI und ohne Netz.
+    if (demoMode) {
       const { data: sessionData } = await supabase.auth.getSession();
       const isActuallyAnonymous = !sessionData.session?.user;
 
       if (isActuallyAnonymous) {
-        const { questions: demo, source: demoSource } = await fetchDemoQuestions(
-          gradeRef.current,
-          subjectRef.current,
-          total
-        );
+        const demo = getDemoQuestions(gradeRef.current, subjectRef.current, total);
         logPreloadStart({
           demoMode,
           authenticated: false,
-          plannedSource: demoSource === 'cache' ? 'pool' : 'demo',
+          plannedSource: 'demo',
           grade: gradeRef.current,
           subject: subjectRef.current,
           total

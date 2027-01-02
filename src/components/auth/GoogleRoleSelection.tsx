@@ -9,7 +9,7 @@ import { Shield, Heart, GraduationCap, Loader2, Sparkles, Check } from 'lucide-r
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/hooks/use-toast';
 import { validateReferralCode, REFERRAL_CODE_HINT } from '@/utils/referralCode';
-import { gemerkteRolle, merkeRolle, type Rolle } from '@/lib/gewaehlteRolle';
+import { gemerkteWahl, merkeRolle, type Rolle } from '@/lib/gewaehlteRolle';
 import { NACHFRAGE_HINWEIS, NachfrageHinweis } from '@/components/auth/NachfrageHinweis';
 
 interface GoogleRoleSelectionProps {
@@ -22,9 +22,10 @@ interface GoogleRoleSelectionProps {
 export function GoogleRoleSelection({ userId, anbieter, onComplete }: GoogleRoleSelectionProps) {
   // Vorausgewählt ist nur, was vor Google/Apple angetippt wurde. Sonst nichts: Mit „Kind, Klasse 1“ als Standard
   // landeten Eltern, die nur „Weiter“ tippten, in einem Kinderkonto.
-  const [vorgabe] = useState<Rolle | null>(() => gemerkteRolle());
+  const [wahl] = useState(() => gemerkteWahl());
+  const vorgabe = wahl?.rolle ?? null;
   const [role, setRole] = useState<Rolle | null>(vorgabe);
-  const [grade, setGrade] = useState<number | null>(null);
+  const [grade, setGrade] = useState<number | null>(wahl?.klasse ?? null);
   const fehlt = role === null ? 'Bitte wähle, wer du bist.' : role === 'child' && grade === null ? 'Bitte wähle deine Klasse.' : null;
   const [referralCode, setReferralCode] = useState<string>(() => {
     try {
