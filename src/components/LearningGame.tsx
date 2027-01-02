@@ -34,9 +34,8 @@ import { useDailyChallenge } from '@/hooks/useDailyChallenge';
 import { useReviewQueue, type ReviewItem } from '@/hooks/useReviewQueue';
 import { useBerichtigungsVorlader } from '@/hooks/useBerichtigung';
 import type { RundenBelohnung } from '@/lib/reise';
-import { useStreak } from '@/hooks/useStreak';
 import { useSeitenanfang, useTastaturOffen } from '@/hooks/useTastatur';
-import { berechneStreak, lokalerTag } from '@/lib/streak';
+import { ladeLerntage, lokalerTag } from '@/lib/streak';
 import { ADVENT_SCHWIERIGKEIT, type AdventErgebnis } from '@/lib/weihnachten';
 import { AdventAbschluss } from '@/components/child/AdventAbschluss';
 import { Klecksi } from '@/components/klecksi/Klecksi';
@@ -210,7 +209,6 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   const [showStreakAnimation, setShowStreakAnimation] = useState(false);
   const [newStreakValue, setNewStreakValue] = useState(0);
   const [dailyChallengeCompleted, setDailyChallengeCompleted] = useState(false);
-  const streakBeforeSession = useRef<number | null>(null);
   const isStreakRecovery = mode === 'streak_recovery';
   // Zeit gibt es nicht fuer die Rettungsrunde und nicht im Adventskalender
   const ohneZeit = isStreakRecovery || istAdvent;
@@ -227,17 +225,6 @@ export const LearningGame: React.FC<LearningGameProps> = ({
   useEffect(() => {
     if (hasAnswered) setAntwortVerlauf((v) => (v[currentIndex] === isCorrect ? v : { ...v, [currentIndex]: isCorrect }));
   }, [hasAnswered, isCorrect, currentIndex]);
-
-  // Track streak before session starts
-  const { streak: currentStreak, inactiveDays: currentInactiveDays, loading: streakLoading } = useStreak(user?.id);
-  // Erst nach dem Laden merken. Vorher liefert useStreak seinen Startwert 0 —
-  // bis 30.09.2026 wurde genau der gemerkt, und nach jeder Runde stand der
-  // Streak auf 1 (0 + 1).
-  useEffect(() => {
-    if (streakBeforeSession.current === null && !streakLoading) {
-      streakBeforeSession.current = currentStreak;
-    }
-  }, [currentStreak, streakLoading]);
 
   // Save emoji feedback to question_feedback table
   const saveEmojiFeedback = (feedbackType: 'thumbs_up' | 'thumbs_down' | 'too_hard' | 'too_easy') => {
@@ -941,23 +928,18 @@ export const LearningGame: React.FC<LearningGameProps> = ({
           // hat an diesem Tag gelernt — auch wenn vieles daneben ging. Frueher
           // verlangte die Rettungssession drei richtige Antworten; genau das
           // hat Kinder an schwachen Tagen zusaetzlich bestraft.
-          const zuletztHeute = currentInactiveDays === 0;
-          const vorher = streakBeforeSession.current ?? 0;
-          const neuerStreak =
-            currentInactiveDays >= 3
-              ? 1                       // zu lange aus: neu anfangen
-              : zuletztHeute
-                ? Math.max(vorher, 1)   // heute schon gespielt: nicht doppelt zaehlen
-                : vorher + 1;             // erste Runde des Tages: einen hoch
+          // Gezählt wird in der Datenbank, nachdem die Runde gespeichert ist.
+          const lerntage = await ladeLerntage(user.id).catch(() => null);
+          if (lerntage) {
+            await supabase.from('user_streak_states').upsert({
+              user_id: user.id,
+              streak_value: lerntage.streak,
+              status: 'active',
+              last_activity_date: lerntage.letzterTag,
+              last_reactivated_at: new Date().toISOString(),
+            }, { onConflict: 'user_id' });
+          }
 
-          await supabase.from('user_streak_states').upsert({
-            user_id: user.id,
-            streak_value: neuerStreak,
-            status: 'active',
-            last_activity_date: lokalerTag(new Date()),
-            last_reactivated_at: new Date().toISOString(),
-          }, { onConflict: 'user_id' });
-          
           // Track ALL achievements after session is saved
           try {
             const { newAchievements: earned } = await trackAllAchievements({
@@ -998,28 +980,16 @@ export const LearningGame: React.FC<LearningGameProps> = ({
 
           // Check if streak increased
           try {
-            // Calculate fresh streak from DB
-            const [lsRes, gsRes] = await Promise.all([
-              supabase.from('learning_sessions').select('session_date').eq('user_id', user.id).order('session_date', { ascending: false }),
-              supabase.from('game_sessions').select('session_date').eq('user_id', user.id).order('session_date', { ascending: false })
-            ]);
-            const zeitpunkte: string[] = [];
-            lsRes.data?.forEach(s => { if (s.session_date) zeitpunkte.push(s.session_date); });
-            gsRes.data?.forEach(s => { if (s.session_date) zeitpunkte.push(s.session_date); });
-            const frisch = berechneStreak(zeitpunkte);
-            const freshStreak = frisch.inaktiveTage <= 1 ? frisch.streak : 0;
-            const previousStreak = streakBeforeSession.current ?? 0;
             // „Klecksi hat Tinte bekommen“ nur einmal am Tag (20.10.2026): bei
             // der ersten Runde des Tages. Vorher reichte „höher als vor der
             // Runde“ — war der Wert davor nicht geladen (0), kam es nach jeder Runde.
             const heute = lokalerTag(new Date());
-            const rundenHeute = zeitpunkte.filter((z) => lokalerTag(new Date(z)) === heute).length;
             const merkSchluessel = `lernzeit_tinte_gezeigt_${user.id}`;
             let schonGezeigt = false;
             try { schonGezeigt = localStorage.getItem(merkSchluessel) === heute; } catch { /* egal */ }
-            if (freshStreak > 0 && freshStreak >= previousStreak && rundenHeute <= 1 && !schonGezeigt) {
+            if (lerntage && lerntage.streak > 0 && lerntage.rundenHeute <= 1 && !schonGezeigt) {
               try { localStorage.setItem(merkSchluessel, heute); } catch { /* egal */ }
-              setNewStreakValue(freshStreak);
+              setNewStreakValue(lerntage.streak);
               setShowStreakAnimation(true);
             }
           } catch (error) {

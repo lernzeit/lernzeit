@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { zusammenfassen } from '@/lib/anfragen';
+import { ladeLerntage } from '@/lib/streak';
 
 export interface ChildDaySummary {
   id: string;
@@ -32,7 +33,7 @@ export function useChildDaySummary(userId: string, linkedChildren: { id: string;
 
       const results = await Promise.all(
         linkedChildren.map(async (child) => {
-          const [sessionsRes, requestsRes, streakRes] = await Promise.all([
+          const [sessionsRes, requestsRes, lerntage] = await Promise.all([
             supabase
               .from('game_sessions')
               .select('correct_answers, total_questions, time_earned')
@@ -44,12 +45,7 @@ export function useChildDaySummary(userId: string, linkedChildren: { id: string;
               .eq('child_id', child.id)
               .order('created_at', { ascending: false })
               .limit(200),
-            supabase
-              .from('game_sessions')
-              .select('session_date')
-              .eq('user_id', child.id)
-              .order('session_date', { ascending: false })
-              .limit(30),
+            ladeLerntage(child.id),
           ]);
 
           const sessions = sessionsRes.data || [];
@@ -58,22 +54,6 @@ export function useChildDaySummary(userId: string, linkedChildren: { id: string;
           const minutesEarned = Math.ceil(sessions.reduce((s, r) => s + (r.time_earned || 0), 0) / 60);
           const pendingRequests = zusammenfassen(requestsRes.data || [], userId).filter((a) => a.status === 'pending').length;
 
-          let streak = 0;
-          if (streakRes.data && streakRes.data.length > 0) {
-            const uniqueDays = new Set(
-              streakRes.data.map((s) => new Date(s.session_date!).toDateString())
-            );
-            const today = new Date();
-            for (let i = 0; i < 30; i++) {
-              const d = new Date(today);
-              d.setDate(d.getDate() - i);
-              if (uniqueDays.has(d.toDateString())) {
-                streak++;
-              } else if (i > 0) break;
-              else continue;
-            }
-          }
-
           return {
             id: child.id,
             name: child.name,
@@ -81,7 +61,7 @@ export function useChildDaySummary(userId: string, linkedChildren: { id: string;
             correctToday,
             minutesEarned,
             pendingRequests,
-            streak,
+            streak: lerntage?.streak ?? 0,
           } as ChildDaySummary;
         })
       );
