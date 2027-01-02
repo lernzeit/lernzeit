@@ -113,3 +113,7 @@ project_id = "fsmgynpdfxkaiiuguqyr"
   # Guthaben je KI-Anbieter, nur für Admins: prüft Anmeldung und Rolle selbst
   [functions.ki-guthaben]
     verify_jwt = false
+
+  # Search Console, nur Cron und Service-Rolle: prüft die Service-Rolle selbst
+  [functions.suchzahlen]
+    verify_jwt = false

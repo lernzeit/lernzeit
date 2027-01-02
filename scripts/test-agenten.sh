@@ -6,7 +6,7 @@ set -euo pipefail
 hier="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 for f in scripts/sql/agenten-stub.sql supabase/migrations/20261229220000_agenten.sql supabase/migrations/20261229221000_social.sql \
          supabase/migrations/20261229222000_nachfrage.sql supabase/migrations/20261229224000_agent_lage.sql \
-         supabase/migrations/20261231110000_social_tiktok.sql scripts/sql/agenten-test.sql; do
+         supabase/migrations/20261231110000_social_tiktok.sql supabase/migrations/20270102090000_suchzahlen.sql scripts/sql/agenten-test.sql; do
   echo ">> $f"; psql "$1" -X -q -v ON_ERROR_STOP=1 -f "$hier/$f" > /dev/null
 done
 echo "Alle Agenten-Tests bestanden."
