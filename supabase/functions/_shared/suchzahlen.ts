@@ -37,12 +37,18 @@ export function leseSchluessel(text: string): { client_email: string; private_ke
   return { client_email, private_key };
 }
 
+/** Verschwindet beim Einfuegen nur der Backslash, bleibt vor jeder 64er-Zeile ein „n“ stehen; das wird hier entfernt. */
+export function alsDer(pem: string): Uint8Array {
+  let text = pem.replace(/^[\s\S]*?BEGIN[^-]*-----/, '').replace(/-----END[\s\S]*$/, '').replace(/\\+[nr]|\s/g, '');
+  if (text.startsWith('nMII')) text = text.replace(/n(.{1,64})/g, '$1').replace(/n$/, '');
+  if (text.length < 1500) throw new Error('schluessel_unvollstaendig');
+  try { return Uint8Array.from(atob(text), (c) => c.charCodeAt(0)); } catch { throw new Error('schluessel_zeichen'); }
+}
+
 export async function zugang(schluessel: string, jetzt: Date, holen: Holen = fetch): Promise<string> {
   const k = leseSchluessel(schluessel);
-  const key = await (async () => {
-    const der = Uint8Array.from(atob(k.private_key.replace(/-----[^-]+-----|\\+[nr]|\s/g, '')), (c) => c.charCodeAt(0));
-    return await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
-  })().catch(() => { throw new Error('schluessel_beschaedigt'); });
+  const key = await crypto.subtle.importKey('pkcs8', alsDer(k.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
+    .catch(() => { throw new Error('schluessel_aufbau'); });
   const teil = (x: unknown) => b64url(new TextEncoder().encode(JSON.stringify(x)));
   const iat = Math.floor(jetzt.getTime() / 1000);
   const kopf = `${teil({ alg: 'RS256', typ: 'JWT' })}.${teil({ iss: k.client_email, scope: RECHT, aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 })}`;
