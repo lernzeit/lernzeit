@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { useToast } from '@/hooks/use-toast';
 import { useSubscription } from '@/hooks/useSubscription';
+import { AbgemachtEinstellung } from '@/components/parent/AbgemachtEinstellung';
 import { usePremium } from '@/hooks/usePremium';
 import { getActivePlatform } from '@/services/revenueCat';
 import { Capacitor } from '@capacitor/core';
@@ -135,7 +136,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
   const [newCodeLoading, setNewCodeLoading] = useState(false);
   const [openChildren, setOpenChildren] = useState<Set<string>>(new Set());
   const [kindDetail, setKindDetail] = useState<string | null>(null);
-  const [kindBereich, setKindBereich] = useState<'uebersicht' | 'regeln' | 'lernplan' | 'konto'>('uebersicht');
+  const [kindBereich, setKindBereich] = useState<'uebersicht' | 'regeln' | 'abgemacht' | 'lernplan' | 'konto'>('uebersicht');
   const [requestsRefreshTrigger, setRequestsRefreshTrigger] = useState(0);
   const [familyLinkInstallOpen, setFamilyLinkInstallOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -782,6 +783,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
             const bereiche: { id: typeof kindBereich; text: string }[] = [
               { id: 'uebersicht', text: 'Übersicht' },
               { id: 'regeln', text: 'Regeln' },
+              { id: 'abgemacht', text: 'Abgemacht' },
               { id: 'lernplan', text: 'Lernplan' },
               { id: 'konto', text: 'Konto' },
             ];
@@ -800,7 +802,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                     <p className="text-sm text-muted-foreground">Klasse {child.grade}</p>
                   </div>
                 </div>
-                <div role="tablist" aria-label="Bereiche" className="grid grid-cols-4 rounded-full bg-muted p-1">
+                <div role="tablist" aria-label="Bereiche" className="flex rounded-full bg-muted p-1">
                   {bereiche.map((b) => (
                     <button
                       key={b.id}
@@ -808,7 +810,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                       role="tab"
                       aria-selected={kindBereich === b.id}
                       onClick={() => setKindBereich(b.id)}
-                      className={`rounded-full py-2 text-xs font-bold transition-colors sm:text-sm ${
+                      className={`flex-auto rounded-full px-1 py-2 text-xs font-bold transition-colors sm:text-sm ${
                         kindBereich === b.id ? 'bg-card text-tinte shadow-[0_1px_3px_hsl(var(--tinte)/0.15)]' : 'text-muted-foreground'
                       }`}
                     >
@@ -853,6 +855,10 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                       onUpgrade={zumAbo}
                     />
                   </div>
+                )}
+
+                {kindBereich === 'abgemacht' && (
+                  <AbgemachtEinstellung key={child.id} childId={child.id} childName={child.name || 'Dein Kind'} onUpgrade={zumAbo} />
                 )}
 
                 {kindBereich === 'lernplan' && (

@@ -8,6 +8,8 @@ export interface AnfrageMail {
   /** Die Nachricht des Kindes steht nur in der App, nie in der Mail */
   mitNachricht: boolean;
   anfrageId: string;
+  /** Name der Abmachung, die das Kind als erledigt gemeldet hat (Text der Eltern) */
+  aufgabe?: string | null;
 }
 
 /** Kopf und Fuß aller Mails dieser Datei; `inhalt` ist fertiges HTML. */
@@ -36,7 +38,9 @@ export function anfrageMail(a: AnfrageMail): { betreff: string; html: string } {
     betreff: `📱 ${a.kindName} möchte Bildschirmzeit`,
     html: rahmen('Bildschirmzeit-Anfrage', `
     <p style="font-size: 15px; color: hsl(240, 5%, 45%); line-height: 1.6; margin: 0 25px 20px;">
-      <strong>${htmlSicher(a.kindName)}</strong> hat fleißig gelernt und möchte Bildschirmzeit einlösen:
+      ${a.aufgabe
+    ? `<strong>${htmlSicher(a.kindName)}</strong> hat „${htmlSicher(a.aufgabe)}“ als erledigt gemeldet und möchte dafür Bildschirmzeit:`
+    : `<strong>${htmlSicher(a.kindName)}</strong> hat fleißig gelernt und möchte Bildschirmzeit einlösen:`}
     </p>
     <div style="background-color: #cffafe; border-radius: 12px; padding: 20px; text-align: center; margin: 0 25px 20px;">
       <div style="font-size: 48px; font-weight: bold; color: #0e7490;">${a.minuten}</div>

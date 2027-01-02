@@ -477,6 +477,15 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   bekommt für diese Aufgabe keine Zeit, auch wenn sie richtig ist; kein Sticker/kein „alles richtig“-Bonus
   in der Runde (`lib/appVerlassen.ts`, `LearningGame`, `GameCompletionScreen`, Test in `npm run test:reise`).
 
+## Abgemacht: eigene Aufgaben der Eltern (Stand 02.01.2027)
+
+- Eltern → Kinder → Kind → „Abgemacht“ (`parent/AbgemachtEinstellung.tsx`), beim Kind unter den Lernplänen (`child/AbgemachtListe.tsx`, höchstens drei
+  offene). „Erledigt“ legt eine normale Anfrage an (`screen_time_requests.abmachung_id`, `aufgabe`), Eltern genehmigen von Hand. Nur Lernen, keine
+  Hausarbeit, keine Fotos, Punkte oder Strafen. Kostenlos eine laufende je Kind, mit Premium eines Elternteils beliebig viele.
+- Tabelle `kind_abmachungen` ohne Rechte für die App, alles über `abmachung_*`/`abmachungen_des_kindes` (Migration `20270102150000`). Die Minuten belegen
+  das Tageslimit, nehmen aber nichts von der erlernten Zeit weg (`abgemachteMinuten()` in `anfragen.ts`, App und Server). Lernrunden, Lerntage, Tinte
+  und Reise bleiben unberührt. Tests: `scripts/test-abgemacht.sh`, `npm run build && npm run test:abgemacht`.
+
 ## Vorlesen mit KI-Stimme (Stand 20.10.2026)
 
 - Bis Klasse 4: Knopf „Vorlesen“ an der Aufgabe (mit Antworten) und an der Erklärung (`LearningGame`,

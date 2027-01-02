@@ -62,6 +62,7 @@ import { ZeitUhr } from '@/components/child/ZeitUhr';
 import { useHefte } from '@/hooks/useHefte';
 import type { FachId } from '@/lib/hefte';
 import { LernplanListe, useLernplaene } from '@/components/child/Lernplaene';
+import { AbgemachtListe } from '@/components/child/AbgemachtListe';
 import { openStripeUrl } from '@/utils/checkoutRedirect';
 import { useSyncShieldAttempts } from '@/hooks/useShieldAttempts';
 import { useScreenTimeRelease } from '@/hooks/useScreenTimeRelease';
@@ -661,6 +662,9 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
               onStartSubject ? onStartSubject(klasse, fach, topicHint, planId) : onStartGame(klasse)
             }
           />
+
+          {/* Eigene Aufgaben der Eltern gegen Bildschirmzeit (02.01.2027) */}
+          <AbgemachtListe kindId={user.id} />
 
           {/* Adventskalender (1. bis 26. Dezember) */}
           {advent.zeit && advent.geladen && onStartAdvent && (

@@ -41,7 +41,7 @@ export function useChildDaySummary(userId: string, linkedChildren: { id: string;
               .gte('session_date', todayISO),
             supabase
               .from('screen_time_requests')
-              .select('child_id, parent_id, requested_minutes, request_message, status, created_at')
+              .select('child_id, parent_id, requested_minutes, request_message, abmachung_id, status, created_at')
               .eq('child_id', child.id)
               .order('created_at', { ascending: false })
               .limit(200),

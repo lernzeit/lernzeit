@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { alleZeilen, inGruppen, jeStueck } from "../_shared/abfragen.ts";
 import { anfrageMail, elternteilNeuMail, mitteilungAngekommen } from "../_shared/anfrage-mail.ts";
 import { erinnerungsText } from "../_shared/anfrage-erinnerung.ts";
+import { erledigtText } from "../_shared/abgemacht.ts";
 import { EINLADUNG_STUFE, EINLADUNG_TEXT, einladungErinnern, stufeOhneKind } from "../_shared/einladung-erinnerung.ts";
 import { nameFuerMail } from "../_shared/mail-text.ts";
 import { neuerSchluessel, sha256hex } from "../_shared/mitteilung-schluessel.ts";
@@ -180,14 +181,16 @@ async function elternVon(childId: string): Promise<string[]> {
 async function anfragePerMail(body: Record<string, unknown>, parentId: string) {
   const { data: heute } = await supabase
     .from("screen_time_requests")
-    .select("id, request_message")
+    .select("id, request_message, aufgabe")
     .eq("child_id", body.child_id as string)
     .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
   if ((heute ?? []).length > 5) return { mail: false, reason: "hoechstens_5_am_tag" };
+  const anfrage = (heute ?? []).find((a) => a.id === body.request_id);
   return mailSenden(parentId, anfrageMail({
     kindName: nameFuerMail(await getChildName(body.child_id as string)),
     minuten: Number(body.requested_minutes) || 0,
-    mitNachricht: Boolean((heute ?? []).find((a) => a.id === body.request_id)?.request_message),
+    mitNachricht: Boolean(anfrage?.request_message),
+    aufgabe: anfrage?.aufgabe ?? null,
     anfrageId: String(body.request_id),
   }));
 }
@@ -228,7 +231,10 @@ async function handleEvent(event: string, body: Record<string, unknown>) {
         { title: `📲 ${childName} fragt nach`, message: `${childName} hätte gern ${minutes} Minuten. Du entscheidest!` },
         { title: "✋ Bitte um Freigabe", message: `${childName} möchte ${minutes} Minuten Bildschirmzeit nutzen.` },
       ];
-      const v = pickVariant(variants, `${body.request_id}`);
+      const { data: anfrage } = await supabase.from("screen_time_requests").select("aufgabe").eq("id", body.request_id as string).maybeSingle();
+      const v = anfrage?.aufgabe
+        ? erledigtText(childName, anfrage.aufgabe, Number(minutes) || 0)
+        : pickVariant(variants, `${body.request_id}`);
       // Eine Anfrage je Kind (30.12.2026): Alle verknüpften Eltern erfahren davon, wer zuerst antwortet, entscheidet.
       const ergebnisse = [];
       for (const elternteil of await elternVon(body.child_id as string)) {
