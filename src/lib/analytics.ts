@@ -54,6 +54,8 @@ export type AnalyticsEventName =
   | 'onboarding_step_viewed'
   // „Wo lernt dein Kind?“ (31.12.2026): weg = eigenes_geraet, dieses_geraet, spaeter
   | 'verbinden_weg'
+  // Aus Versehen angelegtes Kinderkonto wurde zum Elternkonto (02.01.2027)
+  | 'rolle_korrigiert'
   | 'child_linked'
   | 'first_learning_session'
   | 'screen_time_requested'

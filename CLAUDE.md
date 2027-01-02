@@ -477,6 +477,13 @@ Aufbau, Trigger, Grenzen und Tests: `docs/sicherheit.md`. Das Repo ist öffentli
   bekommt für diese Aufgabe keine Zeit, auch wenn sie richtig ist; kein Sticker/kein „alles richtig“-Bonus
   in der Runde (`lib/appVerlassen.ts`, `LearningGame`, `GameCompletionScreen`, Test in `npm run test:reise`).
 
+## Kinderkonto aus Versehen (Stand 02.01.2027)
+
+- Karte „Bist du ein Elternteil?“ oben auf dem Kind-Start (`child/ElternteilFrage.tsx`), nur wenn `rolle_frage_zeigen()` es sagt: nie gelernt, nie
+  verbunden, echte E-Mail-Adresse. „Ja“ → `rolle_zu_eltern()` (Testphase neu, 28 Tage), „Nein“ → Metadatum `rolle_bestaetigt`, Karte kommt nie wieder.
+- Danach zeigt das Eltern-Dashboard einmal `NachfrageHinweis` (`parent/RolleKorrigiertHinweis.tsx`); erst „Verstanden“ setzt `nachfrage_hinweis`.
+  Ereignis `rolle_korrigiert`. Tests: `scripts/test-rolle-zu-eltern.sh`, `npm run build && npm run test:elternteil-frage`.
+
 ## Abgemacht: eigene Aufgaben der Eltern (Stand 02.01.2027)
 
 - Eltern → Kinder → Kind → „Abgemacht“ (`parent/AbgemachtEinstellung.tsx`), beim Kind unter den Lernplänen (`child/AbgemachtListe.tsx`, höchstens drei

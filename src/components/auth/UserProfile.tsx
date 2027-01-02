@@ -63,6 +63,7 @@ import { useHefte } from '@/hooks/useHefte';
 import type { FachId } from '@/lib/hefte';
 import { LernplanListe, useLernplaene } from '@/components/child/Lernplaene';
 import { AbgemachtListe } from '@/components/child/AbgemachtListe';
+import { ElternteilFrage } from '@/components/child/ElternteilFrage';
 import { openStripeUrl } from '@/utils/checkoutRedirect';
 import { useSyncShieldAttempts } from '@/hooks/useShieldAttempts';
 import { useScreenTimeRelease } from '@/hooks/useScreenTimeRelease';
@@ -617,6 +618,11 @@ export function UserProfile({ user, onSignOut, onStartGame, onStartStreakRecover
               <Settings className="h-5 w-5" />
             </Button>
           </header>
+
+          {/* Aus Versehen ein Kinderkonto? Nur unbenutzte Konten, entscheidet die Datenbank (02.01.2027) */}
+          {!showOnboarding && !checkingParentLink && !hasParentLink && (
+            <ElternteilFrage kontoId={user.id} onGewechselt={loadProfile} />
+          )}
 
           {/* Klecksi begruesst (einmal am Tag winkt er), Antippen: naechster Satz */}
           {reise.geladen && klecksiModus.an && <KlecksiGruss kindId={user.id} lage={klecksiLage} stand={klecksiStand} />}

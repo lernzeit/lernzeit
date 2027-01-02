@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { nutzerPruefen } from '@/lib/nutzerPruefen';
 import { useToast } from '@/hooks/use-toast';
 import { useSubscription } from '@/hooks/useSubscription';
+import { RolleKorrigiertHinweis } from '@/components/parent/RolleKorrigiertHinweis';
 import { AbgemachtEinstellung } from '@/components/parent/AbgemachtEinstellung';
 import { usePremium } from '@/hooks/usePremium';
 import { getActivePlatform } from '@/services/revenueCat';
@@ -629,6 +630,8 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
           {vorname ? vorname[0].toUpperCase() : <User className="h-5 w-5" />}
         </button>
       </div>
+
+      <RolleKorrigiertHinweis userId={userId} />
 
       {!familyReady ? (
         <div role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground">

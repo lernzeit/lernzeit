@@ -30,6 +30,7 @@
     "test:rollenwahl": "node scripts/test-rollenwahl.mjs",
     "test:proberunde": "node scripts/test-proberunde.mjs",
     "test:anfrage-erinnerung": "node scripts/test-anfrage-erinnerung.mjs",
+    "test:elternteil-frage": "node scripts/test-elternteil-frage.mjs",
     "test:abgemacht": "node scripts/test-abgemacht.mjs",
     "test:speichern": "node scripts/test-speichern.mjs",
     "test:lernplan": "node scripts/test-lernplan.mjs",
