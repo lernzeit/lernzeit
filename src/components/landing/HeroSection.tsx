@@ -1,4 +1,4 @@
-import { Check, Play } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { StoreLinks } from '@/components/landing/StoreLinks';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
@@ -11,6 +11,9 @@ const verzug = (ms: number) => ({ '--lp-verzug': `${ms}ms` }) as React.CSSProper
 
 // Fakten aus src/content/faq.ts und dem bisherigen Seitentext
 const FAKTEN = ['Klasse 1 bis 10, nach Lehrplan', '4 Wochen alle Funktionen kostenlos', 'Keine Zahlungsdaten nötig', 'Server in der EU'];
+
+const ZWEITER_KNOPF =
+  'inline-flex h-[54px] items-center justify-center rounded-full px-7 text-[1.0625rem] font-bold text-[var(--lp-tinte)] ring-1 ring-inset ring-[var(--lp-karo-dunkel)] transition hover:bg-[var(--lp-heft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-blau)]';
 
 const HeroSection = () => {
   const navigate = useNavigate();
@@ -55,43 +58,47 @@ const HeroSection = () => {
           </p>
 
           <div className="lp-auftritt mt-9 flex flex-col gap-3 sm:flex-row sm:items-center" style={verzug(220)}>
+            {/* Erst ausprobieren, dann Konto (02.01.2027), auch in den Apps */}
             <button
               type="button"
               onClick={() => {
-                trackFireAndForget('landing_cta_click', { position: 'hero' });
-                navigate('/?auth=true');
+                trackFireAndForget('demo_started', { position: isNative ? 'app_start' : 'hero' });
+                navigate('/?demo=true');
               }}
               className="inline-flex h-[54px] items-center justify-center rounded-full bg-[var(--lp-blau)] px-8 text-[1.0625rem] font-bold text-white shadow-[0_10px_24px_-10px_rgba(37,99,235,0.7)] transition-colors hover:bg-[#1d4ed8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-blau)]"
             >
-              Kostenlos registrieren
+              Erste Runde ausprobieren
             </button>
-            {!isNative && (
+            {isNative ? (
+              <button type="button" onClick={() => navigate('/?auth=true&anmelden=1')} className={ZWEITER_KNOPF}>
+                Ich habe schon ein Konto
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
-                  trackFireAndForget('demo_started', { position: 'hero' });
-                  navigate('/?demo=true');
+                  trackFireAndForget('landing_cta_click', { position: 'hero' });
+                  navigate('/?auth=true');
                 }}
-                className="inline-flex h-[54px] items-center justify-center gap-3 rounded-full px-6 text-[1.0625rem] font-bold text-[var(--lp-tinte)] ring-1 ring-inset ring-[var(--lp-karo)] transition hover:bg-[var(--lp-heft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-blau)] sm:ring-0"
+                className={ZWEITER_KNOPF}
               >
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--lp-tinte)]">
-                  <Play className="ml-[2px] h-3.5 w-3.5 fill-white text-white" />
-                </span>
-                Demo ausprobieren
+                Kostenlos registrieren
               </button>
             )}
           </div>
 
-          <p className="lp-auftritt mt-4 text-[0.9375rem] text-[var(--lp-leise)]" style={verzug(260)}>
-            Schon ein Konto?{' '}
-            <button
-              type="button"
-              onClick={() => navigate('/?auth=true&anmelden=1')}
-              className="font-bold text-[var(--lp-blau)] underline-offset-4 hover:underline"
-            >
-              Anmelden
-            </button>
-          </p>
+          {!isNative && (
+            <p className="lp-auftritt mt-4 text-[0.9375rem] text-[var(--lp-leise)]" style={verzug(260)}>
+              Schon ein Konto?{' '}
+              <button
+                type="button"
+                onClick={() => navigate('/?auth=true&anmelden=1')}
+                className="font-bold text-[var(--lp-blau)] underline-offset-4 hover:underline"
+              >
+                Anmelden
+              </button>
+            </p>
+          )}
 
           <div className="lp-auftritt mt-4" style={verzug(280)}>
             <StoreLinks stelle="hero" />

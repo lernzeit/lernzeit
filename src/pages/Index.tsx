@@ -11,7 +11,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import Seo from '@/components/Seo';
 import { Helmet } from 'react-helmet-async';
 import { adventFaecher } from '@/lib/weihnachten';
-import { Capacitor } from '@capacitor/core';
+import type { KontoVorgabe } from '@/lib/proberunde';
 import { trackFireAndForget } from '@/lib/analytics';
 import type { ReviewItem } from '@/hooks/useReviewQueue';
 
@@ -41,9 +41,8 @@ const Index = () => {
   const { user, loading } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  // Demo-Modus gibt es nur im Browser – in der nativen App führt der Weg über
-  // die Registrierung.
-  const isDemoParam = searchParams.get('demo') === 'true' && !Capacitor.isNativePlatform();
+  // Proberunde vor der Registrierung: im Browser und seit 02.01.2027 auch in den Apps
+  const isDemoParam = searchParams.get('demo') === 'true';
   const [demoMode, setDemoMode] = useState<boolean>(isDemoParam);
   const [selectedGrade, setSelectedGrade] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -62,6 +61,9 @@ const Index = () => {
     searchParams.get('auth') === 'true' || !!searchParams.get('code'),
   );
 
+  // Aus der Proberunde ins Formular: Rolle und Klasse
+  const [kontoVorgabe, setKontoVorgabe] = useState<KontoVorgabe | null>(null);
+
   // Detect checkout success redirect
   useEffect(() => {
     if (searchParams.get('checkout') === 'success') {
@@ -78,16 +80,11 @@ const Index = () => {
     }
     // Handle demo param — enable demo mode but let visitors pick their grade
     if (searchParams.get('demo') === 'true') {
-      if (!Capacitor.isNativePlatform()) setDemoMode(true);
+      setDemoMode(true);
       searchParams.delete('demo');
       setSearchParams(searchParams, { replace: true });
     }
   }, [searchParams, setSearchParams]);
-
-  const handleGradeSelect = (grade: number) => {
-    setSelectedGrade(grade);
-    setShowSuccess(false);
-  };
 
   const handleCategorySelect = (category: Category, topicHint?: string, planId?: string) => {
     setSelectedCategory(category);
@@ -110,6 +107,17 @@ const Index = () => {
 
   const handleAuthSuccess = () => {
     setShowAuth(false);
+    setKontoVorgabe(null);
+  };
+
+  const handleDemoKonto = (rolle: KontoVorgabe['rolle']) => {
+    if (!selectedGrade) return;
+    setKontoVorgabe({ rolle, klasse: selectedGrade });
+    setSelectedGrade(null);
+    setSelectedCategory(null);
+    setDemoMode(false);
+    setShowAuth(true);
+    setSearchParams({ auth: 'true' }, { replace: true });
   };
 
   const handleSignOut = () => {
@@ -136,6 +144,8 @@ const Index = () => {
       setLearningPlanTopic(null);
       setGameMode('normal');
     } else {
+      // Proberunde: „Noch eine Runde“ führt zurück zur Klassenwahl
+      if (demoMode) setSelectedGrade(null);
       setSelectedCategory(null);
       setLearningPlanTopic(null);
       setGameMode('normal');
@@ -229,7 +239,7 @@ const Index = () => {
   if (!user && demoMode && !selectedGrade) {
     return (
       <Suspense fallback={<LoadingFallback />}>
-        <GradeSelector onSelectGrade={handleGradeSelect} />
+        <GradeSelector onStart={(klasse, fach) => { setSelectedGrade(klasse); setSelectedCategory(fach); }} />
       </Suspense>
     );
   }
@@ -238,7 +248,7 @@ const Index = () => {
   if (!user && showAuth) {
     return (
       <Suspense fallback={<LoadingFallback />}>
-        <AuthForm onAuthSuccess={handleAuthSuccess} />
+        <AuthForm onAuthSuccess={handleAuthSuccess} vorgabe={kontoVorgabe} />
       </Suspense>);
 
   }
@@ -294,6 +304,7 @@ const Index = () => {
             onComplete={handleGameComplete}
             onBack={() => {
               setSelectedCategory(null);
+              if (!user && demoMode) setSelectedGrade(null);
               // Berichtigung oder Adventskalender abgebrochen: zurueck zum Start statt zur Fachauswahl
               if (gameMode === 'berichtigung' || gameMode === 'advent') {
                 setBerichtigung(null);
@@ -313,7 +324,8 @@ const Index = () => {
             topicHint={learningPlanTopic || undefined}
             learningPlanId={learningPlanId || undefined}
             mode={gameMode}
-            demoMode={!user && demoMode} />
+            demoMode={!user && demoMode}
+            onDemoKonto={handleDemoKonto} />
         </Suspense>
       </ErrorBoundary>);
   }

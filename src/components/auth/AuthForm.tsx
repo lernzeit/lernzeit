@@ -17,6 +17,7 @@ import { googleDirekterWeg, googleImAppBrowserGesperrt, googleNativ, googleWebAb
 import { track, trackFireAndForget } from '@/lib/analytics';
 import { translateError } from '@/utils/errorMessages';
 import { merkeRolle } from '@/lib/gewaehlteRolle';
+import type { KontoVorgabe } from '@/lib/proberunde';
 import { neueKinderAdresse } from '@/lib/kindangaben';
 import { fehlerTyp, useRegistrierungsMessung } from '@/hooks/useRegistrierungsMessung';
 import { Shield, Heart, Mail, Lock, User, GraduationCap, Gift, UserPlus, KeyRound, ChevronLeft, Check, Smartphone } from 'lucide-react';
@@ -72,6 +73,8 @@ const getAppleErrorDescription = (error: any) => {
 
 interface AuthFormProps {
   onAuthSuccess: () => void;
+  /** Aus der Proberunde: Rolle und Klasse sind schon gewählt, beides bleibt änderbar */
+  vorgabe?: KontoVorgabe | null;
 }
 
 // Gestaltung im Bild der Startseite (Klassen aus src/index.css, Block .lp)
@@ -113,7 +116,7 @@ function GoogleImAppBrowserHinweis() {
   );
 }
 
-export function AuthForm({ onAuthSuccess }: AuthFormProps) {
+export function AuthForm({ onAuthSuccess, vorgabe = null }: AuthFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -121,8 +124,10 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
   // sonst weiter im Kind-Modus. Die Rolle muss aktiv gewählt werden.
   // Ein Tipp auf eine Karte setzt die Rolle sofort — jeder Zusatzschritt
   // kostet Anmeldungen (Korrektur, 03.10.2026).
-  const [role, setRole] = useState<'parent' | 'child' | null>(null);
-  const [grade, setGrade] = useState<number>(1);
+  const [role, setRole] = useState<'parent' | 'child' | null>(vorgabe?.rolle ?? null);
+  const [grade, setGrade] = useState<number>(vorgabe?.klasse ?? 1);
+  // Nur eine selbst gewählte Klasse geht mit zu Google/Apple, nie der Anfangswert 1
+  const [klasseGewaehlt, setKlasseGewaehlt] = useState(!!vorgabe);
   const [loading, setLoading] = useState(false);
   const [passwortFehlt, setPasswortFehlt] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
@@ -149,6 +154,9 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
   // Registrierungsformular geöffnet (Signup ist der Standard-Tab)
   useEffect(() => {
     trackFireAndForget('sign_up_started', {});
+    // Nach der Proberunde ist die Rolle schon angetippt: derselbe Schritt wie eine Wahl im Formular
+    if (vorgabe) messung.schritt('rolle_gewaehlt', { rolle: vorgabe.rolle });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Rücksprung von Google (Website, direkter Weg): Token an Supabase geben
@@ -339,7 +347,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
-    merkeRolle(role); // GoogleRoleSelection wählt sie danach vor
+    merkeRolle(role, klasseGewaehlt ? grade : null); // GoogleRoleSelection wählt beides danach vor
     try {
       // Direkt bei Google, sobald eingerichtet (config/google.ts): Google zeigt
       // dann „lernzeit.app“ statt der Supabase-Adresse.
@@ -387,7 +395,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
 
   const handleAppleSignIn = async () => {
     setLoading(true);
-    merkeRolle(role); // GoogleRoleSelection wählt sie danach vor
+    merkeRolle(role, klasseGewaehlt ? grade : null); // GoogleRoleSelection wählt beides danach vor
     try {
       // Klasse und Empfehlungs-Code fragt danach GoogleRoleSelection ab, die Rolle ist dort vorausgewählt.
       // On native iOS use the native Sign in with Apple dialog and pass the
@@ -1109,7 +1117,8 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                     <span className="ml-2">Mit Apple registrieren</span>
                   </Button>
                   <p className="text-xs text-center text-muted-foreground">
-                    {role === 'parent' ? 'Einen Empfehlungs-Code kannst du im nächsten Schritt eintragen.' : 'Deine Klasse wählst du im nächsten Schritt.'}
+                    {role === 'parent' ? 'Einen Empfehlungs-Code kannst du im nächsten Schritt eintragen.'
+                      : klasseGewaehlt ? `Klasse ${grade} ist im nächsten Schritt schon gewählt.` : 'Deine Klasse wählst du im nächsten Schritt.'}
                   </p>
                 </div>
 
@@ -1151,7 +1160,7 @@ export function AuthForm({ onAuthSuccess }: AuthFormProps) {
                         <GraduationCap className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
                         <select 
                           value={grade}
-                          onChange={(e) => setGrade(Number(e.target.value))}
+                          onChange={(e) => { setGrade(Number(e.target.value)); setKlasseGewaehlt(true); }}
                           className="w-full pl-10 h-12 rounded-xl border-[1.5px] border-[var(--lp-karo-dunkel)] bg-white text-base focus:border-[var(--lp-blau)] focus:outline-none focus:ring-2 focus:ring-[var(--lp-blau)]/20 appearance-none cursor-pointer"
                         >
                           {Array.from({ length: 10 }, (_, i) => i + 1).map(g => (
