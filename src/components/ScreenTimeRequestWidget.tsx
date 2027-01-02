@@ -10,6 +10,7 @@ import { useScreenTimeRequests } from '@/hooks/useScreenTimeRequests';
 import { useEarnedMinutesTracker } from '@/hooks/useEarnedMinutesTracker';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
+import { OHNE_ANTWORT_TEXT, useOhneAntwort } from '@/lib/anfrageWartet';
 import { vielleichtUmBewertungBitten } from '@/lib/reviewPrompt';
 
 interface ScreenTimeRequestWidgetProps {
@@ -51,6 +52,7 @@ export function ScreenTimeRequestWidget({ userId, role }: ScreenTimeRequestWidge
   // Get pending request and recent requests
   const pendingRequest = requests.find(r => r.status === 'pending');
   const recentRequests = requests.slice(0, 3);
+  const keineAntwort = useOhneAntwort(role === 'child' && pendingRequest ? [pendingRequest.created_at] : []);
 
   const loadMinutesData = async () => {
     // Eine Abfrage-Runde statt drei: alle Werte stecken im selben Stand.
@@ -210,7 +212,7 @@ export function ScreenTimeRequestWidget({ userId, role }: ScreenTimeRequestWidge
                 </div>
                 <p className="text-sm text-yellow-700">
                   Du hast {pendingRequest.requested_minutes} Minuten angefragt. 
-                  Warte auf die Antwort deiner Eltern.
+                  {keineAntwort ? OHNE_ANTWORT_TEXT : 'Warte auf die Antwort deiner Eltern.'}
                 </p>
                 {pendingRequest.request_message && (
                   <p className="text-xs text-yellow-600 mt-2 italic">

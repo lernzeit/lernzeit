@@ -45,6 +45,7 @@ Danach ändert das Kind nichts mehr an der Sperre; jede Änderung (Ausnahmen „
 | 1 | Kind | Löst Aufgaben, verdient Minuten (richtige Aufgaben × Sekunden je Fach) | automatisch |
 | 2 | Kind | Tippt auf der Start- oder Bildschirmzeit-Seite **„{n} Min. anfragen“**, optional eine Nachricht, bestätigt mit **„{n} Min. anfragen“** (ab 5 Minuten) | manuell (Kind) |
 | 3 | System | Mitteilung an die Eltern (Push `screen_time_request_new`) | automatisch |
+| 3a | System | Nach 45 Minuten ohne Antwort eine einzige Erinnerung an die Eltern, 8 bis 20:30 Uhr, höchstens eine am Tag je Kind, abschaltbar unter **Konto → „An offene Anfragen erinnern“**. Beim Kind steht „Noch keine Antwort. Frag deine Eltern am besten direkt.“ (ab der Ausgabe nach dem 02.01.2027) | automatisch |
 | 4 | Elternteil | Auf **Heute → Anfragen** den Knopf **„Genehmigen“** (oder „Ablehnen“) | **manuell (Eltern)** |
 | 5 | System | Genehmigung wird gespeichert, Mitteilung an das Kind (Push `screen_time_approved`) | automatisch |
 | 6 | Kinder-Handy | Sobald LernZeit läuft (Start, Rückkehr in die App, oder laufend per Echtzeit), bucht `gleicheFreigabenAb` die Genehmigung ein und setzt die Handyzeit des Tages neu (`setTagesbudget`) | **automatisch, aber erst wenn LernZeit auf dem Handy läuft** |
