@@ -93,8 +93,8 @@ Supabase-Secrets gelöscht werden.
 - Beiträge für Facebook, Instagram und TikTok (Reels und Karussells): `npm run social:beitrag -- <datei>` (Anleitung `werbung/social/README.md`, Regeln `scripts/lib/beitrag-regeln.mjs`,
   `npm run test:social`). Kundenstimmen nur echt und mit Erlaubnis (`stimme` im JSON), nie erfunden (UWG, Anhang Nr. 23c). Dateien liegen auf `claude/social-medien-<Jahr>-q<n>` (`scripts/lege-medien-ab.sh`, nie nach `main`), veröffentlicht wird über Buffer.
 - Bild vor Text (31.12.2026): zuerst die Bild-Formate `suchbild`, `falten`, `haende` (`scripts/lib/beitrag-bildformate.mjs`); `falten` nutzt den Falt-Simulator der App.
-- Sofortstart (02.01.2027): `agenten_wecken()` (Cron `agenten-wecken`, alle 2 Min.) startet einen Agenten, wenn eine freigegebene Aufgabe wartet, über den API-Auslöser der geplanten
-  Claude-Aufgabe. Token je Agent im Vault (`agent_start_<agent>`), Grenzen in `agenten_start`. `agent_start` meldet dann `nur_auftraege: true`.
+- Sofortstart (02.01.2027): `agenten_wecken()` (Cron `agenten-wecken`, alle 2 Min.) startet die Claude-Code-Aufgabe „LernZeit-Agenten: Sofortstart“ über ihren API-Auslöser, wenn eine
+  freigegebene Aufgabe wartet; der Agent steht im Text des Aufrufs. Ein Token im Vault (`agent_start`), Grenzen in `agenten_start`. Kommentare (PC) nur nach Zeitplan.
 - Search Console: Funktion `suchzahlen` (Cron `suchzahlen-woechentlich`, Sa 03:41 UTC, Secret `SEARCH_CONSOLE_SCHLUESSEL` = JSON eines Google-Dienstkontos mit Leserecht) legt Zahlen in `suchzahlen` ab, gelesen mit
   `agent_suche()` (nur Agenten). `scope: generativeAi` = Anzeigen in KI-Antworten, ohne Position. Zahlen nie ins Repo.
 - `nachfrage-mails` (Cron `nachfrage-taeglich` 16:41 UTC) fragt Eltern, die stecken geblieben sind, einmal, was gefehlt hat. Das ist Werbung im Sinne des UWG
