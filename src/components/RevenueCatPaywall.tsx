@@ -24,7 +24,7 @@ function planFromPackage(identifier: string, productIdentifier?: string): 'month
   const haystack = `${identifier} ${productIdentifier ?? ''}`.toLowerCase();
   return haystack.includes('annual') || haystack.includes('year') ? 'yearly' : 'monthly';
 }
-import { STRIPE_MONTHLY_PRICE_ID, STRIPE_YEARLY_PRICE_ID } from '@/config/pricing';
+import { PREMIUM_VORTEILE, STRIPE_MONTHLY_PRICE_ID, STRIPE_YEARLY_PRICE_ID } from '@/config/pricing';
 import { trackEvent } from '@/utils/analytics';
 import { getActivePlatform } from '@/services/revenueCat';
 import { Capacitor } from '@capacitor/core';
@@ -417,13 +417,6 @@ export function RevenueCatPaywall({ open, onOpenChange, onPurchased }: Props) {
 
   // Platform is available via getActivePlatform() if UI needs to branch later.
 
-  const features = [
-    'Alle Fächer & Klassenstufen',
-    'Individueller Lernplan',
-    'Detaillierte Fortschrittsanalyse',
-    'Bildschirmzeit-Belohnungen anpassen',
-  ];
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
@@ -438,7 +431,7 @@ export function RevenueCatPaywall({ open, onOpenChange, onPurchased }: Props) {
         </DialogHeader>
 
         <ul className="space-y-2 py-2">
-          {features.map((f) => (
+          {PREMIUM_VORTEILE.map((f) => (
             <li key={f} className="flex items-center gap-2 text-sm">
               <Check className="h-4 w-4 text-primary" />
               {f}

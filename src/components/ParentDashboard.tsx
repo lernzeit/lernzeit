@@ -27,6 +27,7 @@ import {
   STRIPE_YEARLY_PRICE_ID,
   STRIPE_MONTHLY_PRICE_LABEL,
   STRIPE_YEARLY_PRICE_LABEL,
+  PREMIUM_VORTEILE,
 } from '@/config/pricing';
 import { track, trackFireAndForget } from '@/lib/analytics';
 import { 
@@ -596,6 +597,8 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
     setKindDetail(null);
     window.scrollTo({ top: 0 });
   };
+  /** Von jeder Premium-Sperre und vom Testphasen-Hinweis: erst Preis und Auswahl zeigen, nicht gleich zur Zahlung */
+  const zumAbo = () => reiterWechseln('subscription');
   const navKlasse =
     'flex h-auto flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none';
 
@@ -702,14 +705,14 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
           />
 
 
-          {trialDaysLeft !== null && trialDaysLeft > 0 && !isPremium && (
+          {/* In der Testphase ist isPremium wahr (check-subscription: subscribed), deshalb isTrialing fragen */}
+          {isTrialing && !isPaidPremium && trialDaysLeft !== null && trialDaysLeft > 0 && (
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-primary/5 px-4 py-3">
               <p className="text-sm text-tinte">
                 <b>Testphase:</b> noch {trialDaysLeft} {trialDaysLeft === 1 ? 'Tag' : 'Tage'} alle Funktionen
               </p>
-              <Button size="sm" onClick={() => handleUpgrade('monthly')} disabled={checkoutLoading} className="shrink-0">
-                {checkoutLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Premium
+              <Button size="sm" onClick={zumAbo} className="shrink-0">
+                Premium ansehen
               </Button>
             </div>
           )}
@@ -822,7 +825,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                       <li className="flex justify-between py-3"><span>Lerntage in Folge</span><b className="tabular text-tinte">{z?.streak ?? 0} {(z?.streak ?? 0) === 1 ? 'Tag' : 'Tage'}</b></li>
                     </ul>
                     <HandyzeitUebersicht childId={child.id} childName={child.name || 'Kind'} sperreFehlt={sperreFehlt(child.id)} />
-                    <ChildLearningAnalysis childId={child.id} childName={child.name || 'Kind'} childGrade={child.grade} onUpgrade={() => setActiveTab('subscription')} />
+                    <ChildLearningAnalysis childId={child.id} childName={child.name || 'Kind'} childGrade={child.grade} onUpgrade={zumAbo} />
                   </div>
                 )}
 
@@ -847,6 +850,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                       currentGrade={child.grade}
                       kindPlattform={childPlatforms[child.id] ?? null}
                       onSettingsChanged={() => loadFamilyData(userId)}
+                      onUpgrade={zumAbo}
                     />
                   </div>
                 )}
@@ -860,7 +864,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                         Premium
                       </span>
                     </h3>
-                    <LearningPlanGenerator userId={userId} linkedChildren={[child]} fixedChildId={child.id} />
+                    <LearningPlanGenerator userId={userId} linkedChildren={[child]} fixedChildId={child.id} onUpgrade={zumAbo} />
                   </section>
                 )}
 
@@ -1068,14 +1072,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
                         <h3 className="text-lg font-extrabold">Das ist in Premium enthalten</h3>
                       </div>
                       <div className="grid sm:grid-cols-2 gap-3">
-                        {[
-                          'KI-Tutor für Erklärungen',
-                          'Individuelle Zeitlimits pro Fach',
-                          'Fächersichtbarkeit konfigurierbar',
-                          'Themen-Schwerpunkte setzen',
-                          'Erweiterte Lernanalyse',
-                          'Bonus je Aufgabe anpassen',
-                        ].map((feature) => (
+                        {PREMIUM_VORTEILE.map((feature) => (
                           <div key={feature} className="flex items-center gap-2 text-sm">
                             <Check className="w-4 h-4 text-primary shrink-0" />
                             <span>{feature}</span>
@@ -1371,14 +1368,7 @@ export function ParentDashboard({ userId, onSignOut }: ParentDashboardProps) {
               Vielen Dank für dein Vertrauen. Als Premium-Mitglied hast du ab sofort alle Vorteile:
             </p>
             <ul className="space-y-2">
-              {[
-                'Alle Fächer & Klassenstufen freigeschaltet',
-                'KI-Tutor mit persönlichen Erklärungen',
-                'Individuelle Lernpläne für Klassenarbeiten',
-                'Premium-Belohnungen anpassen',
-                'Detaillierte Lernanalyse pro Kind',
-                'Prioritätssupport',
-              ].map((b) => (
+              {PREMIUM_VORTEILE.map((b) => (
                 <li key={b} className="flex items-start gap-2">
                   <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                   <span className="text-foreground/90">{b}</span>
