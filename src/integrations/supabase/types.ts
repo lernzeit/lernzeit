@@ -261,6 +261,166 @@ export type Database = {
         }
         Relationships: []
       }
+      agenten_laeufe: {
+        Row: {
+          agent: string
+          beendet_am: string | null
+          begonnen_am: string
+          bericht: string
+          id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent: string
+          beendet_am?: string | null
+          begonnen_am?: string
+          bericht?: string
+          id?: string
+          status?: string
+        }
+        Update: {
+          agent?: string
+          beendet_am?: string | null
+          begonnen_am?: string
+          bericht?: string
+          id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenten_laeufe_agent_fkey"
+            columns: ["agent"]
+            isOneToOne: false
+            referencedRelation: "agenten_schalter"
+            referencedColumns: ["agent"]
+          },
+        ]
+      }
+      agenten_schalter: {
+        Row: {
+          agent: string
+          an: boolean
+          aufgabe: string
+          geaendert_am: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent: string
+          an?: boolean
+          aufgabe?: string
+          geaendert_am?: string
+          name: string
+        }
+        Update: {
+          agent?: string
+          an?: boolean
+          aufgabe?: string
+          geaendert_am?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      agenten_vorschlaege: {
+        Row: {
+          ablauf_am: string | null
+          agent: string
+          angaben: NonNullable<Json>
+          art: string
+          auftrag: string
+          aufwand: string | null
+          ausfuehrung: string
+          auswahl: string[] | null
+          bearbeitet_am: string | null
+          entschieden_am: string | null
+          entwurf: string | null
+          ergebnis: string | null
+          ergebnis_link: string | null
+          erledigt_am: string | null
+          erstellt_am: string
+          geholt_am: string | null
+          geholt_anzahl: number
+          gewaehlt: string | null
+          id: string
+          kurz: string
+          link: string | null
+          notiz: string | null
+          schluessel: string
+          status: string
+          text_final: string | null
+          titel: string
+          wichtig: number
+        }
+        ComputedFields: never
+        Insert: {
+          ablauf_am?: string | null
+          agent: string
+          angaben?: NonNullable<Json>
+          art: string
+          auftrag?: string
+          aufwand?: string | null
+          ausfuehrung: string
+          auswahl?: string[] | null
+          bearbeitet_am?: string | null
+          entschieden_am?: string | null
+          entwurf?: string | null
+          ergebnis?: string | null
+          ergebnis_link?: string | null
+          erledigt_am?: string | null
+          erstellt_am?: string
+          geholt_am?: string | null
+          geholt_anzahl?: number
+          gewaehlt?: string | null
+          id?: string
+          kurz?: string
+          link?: string | null
+          notiz?: string | null
+          schluessel: string
+          status?: string
+          text_final?: string | null
+          titel: string
+          wichtig?: number
+        }
+        Update: {
+          ablauf_am?: string | null
+          agent?: string
+          angaben?: NonNullable<Json>
+          art?: string
+          auftrag?: string
+          aufwand?: string | null
+          ausfuehrung?: string
+          auswahl?: string[] | null
+          bearbeitet_am?: string | null
+          entschieden_am?: string | null
+          entwurf?: string | null
+          ergebnis?: string | null
+          ergebnis_link?: string | null
+          erledigt_am?: string | null
+          erstellt_am?: string
+          geholt_am?: string | null
+          geholt_anzahl?: number
+          gewaehlt?: string | null
+          id?: string
+          kurz?: string
+          link?: string | null
+          notiz?: string | null
+          schluessel?: string
+          status?: string
+          text_final?: string | null
+          titel?: string
+          wichtig?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenten_vorschlaege_agent_fkey"
+            columns: ["agent"]
+            isOneToOne: false
+            referencedRelation: "agenten_schalter"
+            referencedColumns: ["agent"]
+          },
+        ]
+      }
       ai_model_config: {
         Row: {
           created_at: string
@@ -1377,6 +1537,28 @@ export type Database = {
           },
         ]
       }
+      ki_nutzung_tag: {
+        Row: {
+          anzahl: number
+          art: string
+          tag: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          anzahl?: number
+          art: string
+          tag?: string
+          user_id: string
+        }
+        Update: {
+          anzahl?: number
+          art?: string
+          tag?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       kind_freigeschaltet: {
         Row: {
           art: string
@@ -1788,6 +1970,53 @@ export type Database = {
           slot?: number
           subject?: string
           user_prompt?: string | null
+        }
+        Relationships: []
+      }
+      nachfrage_antworten: {
+        Row: {
+          grund: string
+          id: string
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          grund: string
+          id?: string
+          tag?: string
+        }
+        Update: {
+          grund?: string
+          id?: string
+          tag?: string
+        }
+        Relationships: []
+      }
+      nachfrage_versand: {
+        Row: {
+          created_at: string
+          fehler: string | null
+          onesignal_id: string | null
+          status: string
+          stufe: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fehler?: string | null
+          onesignal_id?: string | null
+          status?: string
+          stufe: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          fehler?: string | null
+          onesignal_id?: string | null
+          status?: string
+          stufe?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2534,6 +2763,113 @@ export type Database = {
         }
         Relationships: []
       }
+      social_beitraege: {
+        Row: {
+          anlass: string
+          buffer_ids: NonNullable<Json>
+          erstellt_am: string
+          fehler: string | null
+          format: string
+          geholt_am: string | null
+          geplant_fuer: string
+          gepostet_am: string | null
+          id: string
+          kanaele: string[]
+          kennzahlen: NonNullable<Json>
+          kennzahlen_am: string | null
+          links: NonNullable<Json>
+          medien: NonNullable<Json>
+          schluessel: string
+          status: string
+          text: string
+          thema: string
+          zielgruppe: string
+        }
+        ComputedFields: never
+        Insert: {
+          anlass?: string
+          buffer_ids?: NonNullable<Json>
+          erstellt_am?: string
+          fehler?: string | null
+          format: string
+          geholt_am?: string | null
+          geplant_fuer: string
+          gepostet_am?: string | null
+          id?: string
+          kanaele?: string[]
+          kennzahlen?: NonNullable<Json>
+          kennzahlen_am?: string | null
+          links?: NonNullable<Json>
+          medien: NonNullable<Json>
+          schluessel: string
+          status?: string
+          text: string
+          thema: string
+          zielgruppe: string
+        }
+        Update: {
+          anlass?: string
+          buffer_ids?: NonNullable<Json>
+          erstellt_am?: string
+          fehler?: string | null
+          format?: string
+          geholt_am?: string | null
+          geplant_fuer?: string
+          gepostet_am?: string | null
+          id?: string
+          kanaele?: string[]
+          kennzahlen?: NonNullable<Json>
+          kennzahlen_am?: string | null
+          links?: NonNullable<Json>
+          medien?: NonNullable<Json>
+          schluessel?: string
+          status?: string
+          text?: string
+          thema?: string
+          zielgruppe?: string
+        }
+        Relationships: []
+      }
+      social_trends: {
+        Row: {
+          erstellt_am: string
+          gesehen_am: string
+          id: string
+          kanal: string
+          link: string | null
+          machart: string
+          reichweite: string
+          thema: string
+          warum: string
+          zielgruppe: string
+        }
+        ComputedFields: never
+        Insert: {
+          erstellt_am?: string
+          gesehen_am?: string
+          id?: string
+          kanal: string
+          link?: string | null
+          machart?: string
+          reichweite?: string
+          thema: string
+          warum?: string
+          zielgruppe: string
+        }
+        Update: {
+          erstellt_am?: string
+          gesehen_am?: string
+          id?: string
+          kanal?: string
+          link?: string | null
+          machart?: string
+          reichweite?: string
+          thema?: string
+          warum?: string
+          zielgruppe?: string
+        }
+        Relationships: []
+      }
       sperre_anfrage_schluessel: {
         Row: {
           child_id: string
@@ -2640,6 +2976,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      suchzahlen: {
+        Row: {
+          bis: string
+          daten: NonNullable<Json>
+          erstellt_am: string
+          id: string
+          quelle: string
+          von: string
+        }
+        ComputedFields: never
+        Insert: {
+          bis: string
+          daten: NonNullable<Json>
+          erstellt_am?: string
+          id?: string
+          quelle: string
+          von: string
+        }
+        Update: {
+          bis?: string
+          daten?: NonNullable<Json>
+          erstellt_am?: string
+          id?: string
+          quelle?: string
+          von?: string
+        }
+        Relationships: []
       }
       support_postfach_protokoll: {
         Row: {
@@ -3189,6 +3553,210 @@ export type Database = {
           menge: number
         }[]
       }
+      agent_abwanderung: { Args: { p_ab?: string }; Returns: Json }
+      agent_auftraege: {
+        Args: { p_agent: string; p_hoechstens?: number }
+        Returns: Json
+      }
+      agent_beitraege_holen: { Args: { p_stunden?: number }; Returns: Json }
+      agent_beitrag: { Args: { p: Json }; Returns: Json }
+      agent_beitrag_melden: {
+        Args: { p: Json; p_id: string }
+        Returns: boolean
+      }
+      agent_ende: {
+        Args: { p_bericht: string; p_lauf: string; p_ok: boolean }
+        Returns: boolean
+      }
+      agent_erlaubt: { Args: { p_agent: string }; Returns: boolean }
+      agent_lage: { Args: Record<PropertyKey, never>; Returns: Json }
+      agent_melden: {
+        Args: {
+          p_ergebnis: string
+          p_id: string
+          p_link?: string
+          p_ok: boolean
+        }
+        Returns: boolean
+      }
+      agent_nachfrage_antwort: { Args: { p_grund: string }; Returns: boolean }
+      agent_start: { Args: { p_agent: string }; Returns: Json }
+      agent_suche: { Args: { p_anzahl?: number }; Returns: Json }
+      agent_trend: { Args: { p: Json }; Returns: boolean }
+      agent_vorschlagen: { Args: { p: Json }; Returns: Json }
+      agenten_abwanderung: { Args: { p_ab?: string }; Returns: Json }
+      agenten_bearbeiten: {
+        Args: {
+          p_auftrag?: string
+          p_entwurf?: string
+          p_id: string
+          p_kurz?: string
+          p_titel?: string
+          p_wichtig?: number
+        }
+        Returns: {
+          ablauf_am: string | null
+          agent: string
+          angaben: NonNullable<Json>
+          art: string
+          auftrag: string
+          aufwand: string | null
+          ausfuehrung: string
+          auswahl: string[] | null
+          bearbeitet_am: string | null
+          entschieden_am: string | null
+          entwurf: string | null
+          ergebnis: string | null
+          ergebnis_link: string | null
+          erledigt_am: string | null
+          erstellt_am: string
+          geholt_am: string | null
+          geholt_anzahl: number
+          gewaehlt: string | null
+          id: string
+          kurz: string
+          link: string | null
+          notiz: string | null
+          schluessel: string
+          status: string
+          text_final: string | null
+          titel: string
+          wichtig: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenten_vorschlaege"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      agenten_beauftragen: {
+        Args: { p_agent: string; p_auftrag: string; p_titel: string }
+        Returns: {
+          ablauf_am: string | null
+          agent: string
+          angaben: NonNullable<Json>
+          art: string
+          auftrag: string
+          aufwand: string | null
+          ausfuehrung: string
+          auswahl: string[] | null
+          bearbeitet_am: string | null
+          entschieden_am: string | null
+          entwurf: string | null
+          ergebnis: string | null
+          ergebnis_link: string | null
+          erledigt_am: string | null
+          erstellt_am: string
+          geholt_am: string | null
+          geholt_anzahl: number
+          gewaehlt: string | null
+          id: string
+          kurz: string
+          link: string | null
+          notiz: string | null
+          schluessel: string
+          status: string
+          text_final: string | null
+          titel: string
+          wichtig: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenten_vorschlaege"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      agenten_entscheiden: {
+        Args: {
+          p_gewaehlt?: string
+          p_id: string
+          p_notiz?: string
+          p_text?: string
+          p_wahl: string
+        }
+        Returns: {
+          ablauf_am: string | null
+          agent: string
+          angaben: NonNullable<Json>
+          art: string
+          auftrag: string
+          aufwand: string | null
+          ausfuehrung: string
+          auswahl: string[] | null
+          bearbeitet_am: string | null
+          entschieden_am: string | null
+          entwurf: string | null
+          ergebnis: string | null
+          ergebnis_link: string | null
+          erledigt_am: string | null
+          erstellt_am: string
+          geholt_am: string | null
+          geholt_anzahl: number
+          gewaehlt: string | null
+          id: string
+          kurz: string
+          link: string | null
+          notiz: string | null
+          schluessel: string
+          status: string
+          text_final: string | null
+          titel: string
+          wichtig: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenten_vorschlaege"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      agenten_schalten: {
+        Args: { p_agent: string; p_an: boolean }
+        Returns: {
+          agent: string
+          an: boolean
+          aufgabe: string
+          geaendert_am: string
+          name: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenten_schalter"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      anfrage_anlegen: {
+        Args: {
+          p_eltern: string
+          p_kind: string
+          p_minuten: number
+          p_nachricht: string
+          p_tag_ab: string
+          p_verdient: number
+        }
+        Returns: {
+          child_id: string
+          created_at: string
+          earned_minutes: number
+          expires_at: string
+          id: string
+          parent_id: string
+          parent_response: string | null
+          request_message: string | null
+          requested_minutes: number
+          responded_at: string | null
+          status: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "screen_time_requests"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       app_stand_melden: { Args: { p_stand: number }; Returns: undefined }
       apply_premium_grant: {
         Args: {
@@ -3251,10 +3819,6 @@ export type Database = {
           trennbar: boolean
         }[]
       }
-      elternteil_trennen: {
-        Args: { p_elternteil: string; p_kind: string }
-        Returns: boolean
-      }
       eltern_namen: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3262,6 +3826,21 @@ export type Database = {
           name: string
           role: string
         }[]
+      }
+      eltern_stufen: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          hinweis: boolean
+          plattform: string
+          registriert_am: string
+          seit: string
+          stufe: string
+          user_id: string
+        }[]
+      }
+      elternteil_trennen: {
+        Args: { p_elternteil: string; p_kind: string }
+        Returns: boolean
       }
       extrazeit_geben: {
         Args: { p_child: string; p_minuten: number }
@@ -3392,6 +3971,10 @@ export type Database = {
       is_premium: { Args: { user_id: string }; Returns: boolean }
       ist_mein_kind: { Args: { p_kind: string }; Returns: boolean }
       ist_weihnachtszeit: { Args: { p_tag: string }; Returns: boolean }
+      ki_nutzung_zaehlen: {
+        Args: { p_art: string; p_menge?: number; p_user: string }
+        Returns: number
+      }
       lerntage_in_folge: {
         Args: { p_kind: string; p_zeitzone?: string }
         Returns: {
@@ -3476,6 +4059,16 @@ export type Database = {
         Args: { p_art: string; p_ding: string }
         Returns: Json
       }
+      nachfrage_auswahl: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          name: string
+          registriert_am: string
+          stufe: string
+          user_id: string
+        }[]
+      }
       notfall_melden: {
         Args: { p_genutzt_am: string; p_minuten: number; p_zweck: string }
         Returns: undefined
@@ -3495,6 +4088,7 @@ export type Database = {
         Args: { p_schluessel: string; p_zaehler: number }
         Returns: string
       }
+      nutzerdaten_export: { Args: { p_nutzer: string }; Returns: Json }
       produkt_cockpit: { Args: { p_namen?: boolean }; Returns: Json }
       produkt_cockpit_ab: {
         Args: { p_ab: string; p_namen: boolean }
@@ -3554,6 +4148,70 @@ export type Database = {
         Args: { ist_verwaltet: boolean }
         Returns: undefined
       }
+      social_bearbeiten: {
+        Args: { p_geplant_fuer?: string; p_id: string; p_text?: string }
+        Returns: {
+          anlass: string
+          buffer_ids: NonNullable<Json>
+          erstellt_am: string
+          fehler: string | null
+          format: string
+          geholt_am: string | null
+          geplant_fuer: string
+          gepostet_am: string | null
+          id: string
+          kanaele: string[]
+          kennzahlen: NonNullable<Json>
+          kennzahlen_am: string | null
+          links: NonNullable<Json>
+          medien: NonNullable<Json>
+          schluessel: string
+          status: string
+          text: string
+          thema: string
+          zielgruppe: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "social_beitraege"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      social_stoppen: {
+        Args: { p_id: string; p_stopp: boolean }
+        Returns: {
+          anlass: string
+          buffer_ids: NonNullable<Json>
+          erstellt_am: string
+          fehler: string | null
+          format: string
+          geholt_am: string | null
+          geplant_fuer: string
+          gepostet_am: string | null
+          id: string
+          kanaele: string[]
+          kennzahlen: NonNullable<Json>
+          kennzahlen_am: string | null
+          links: NonNullable<Json>
+          medien: NonNullable<Json>
+          schluessel: string
+          status: string
+          text: string
+          thema: string
+          zielgruppe: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "social_beitraege"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      social_text_fehler: {
+        Args: { p_text: string; p_zielgruppe: string }
+        Returns: string[]
+      }
       spalten_vorgabe: {
         Args: { p_spalte: string; p_tabelle: string }
         Returns: string
@@ -3561,6 +4219,10 @@ export type Database = {
       sperre_anfrage_schluessel_holen: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      sperre_stand_setzen: {
+        Args: { p_an: boolean; p_kind: string }
+        Returns: undefined
       }
       sticker_darf_waehlen: {
         Args: Record<PropertyKey, never>
