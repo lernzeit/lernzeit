@@ -42,3 +42,17 @@ Deno.test('suchzahlen: Abruf fasst zusammen, KI-Antworten getrennt; eine kaputte
 Deno.test('suchzahlen: ohne Freigabe klare Kennung', async () => {
   await assertRejects(() => holeSuchzahlen('t', new Date(), '', (() => Promise.resolve(new Response('{}'))) as unknown as typeof fetch), Error, 'keine_freigabe');
 });
+
+Deno.test('Schluessel: auch mit echten Zeilenumbruechen, BOM oder doppelt maskiert lesbar', async () => {
+  const paar = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const roh = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('pkcs8', paar.privateKey))));
+  const gut = JSON.stringify({ type: 'service_account', private_key: `-----BEGIN PRIVATE KEY-----\n${roh.replace(/(.{64})/g, '$1\n')}\n-----END PRIVATE KEY-----\n`, client_email: 'a@b.iam.gserviceaccount.com' }, null, 2);
+  const antwort = (() => Promise.resolve(new Response('{"access_token":"t"}'))) as unknown as typeof fetch;
+  for (const text of [gut, '\uFEFF' + gut, gut.replaceAll('\\n', '\n'), gut.replaceAll('\\n', '\\\\n'), `'${gut}'`, JSON.stringify(gut)]) {
+    if (await zugang(text, new Date(), antwort) !== 't') throw new Error('nicht gelesen');
+  }
+  for (const [text, grund] of [['abc', 'schluessel_ohne_adresse'], ['{"client_email":"a@b"}', 'schluessel_ohne_schluessel'], ['{"client_email":"a@b","private_key":"-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----"}', 'schluessel_beschaedigt']]) {
+    let m = ''; try { await zugang(text, new Date(), antwort); } catch (e) { m = (e as Error).message; }
+    if (m !== grund) throw new Error(`${grund} erwartet, war ${m}`);
+  }
+});
