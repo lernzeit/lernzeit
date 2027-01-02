@@ -23,7 +23,8 @@ export const WELTEN = {
   sonne: { grund: 'linear-gradient(#ffe08a, #ffd05c)', schrift: FARBE.tinte, balken: 'rgba(26,43,109,.18)' },
   wiese: { grund: 'linear-gradient(#c8f0cf, #a9e4b6)', schrift: FARBE.tinte, balken: 'rgba(26,43,109,.16)' },
 };
-export const SUCHZEIT = { start: 0.6, ende: 8.6, schluss: 12 };
+// Kurz: Beim ersten Beitrag (31.12.2026) sahen Leute im Schnitt 5 von 12 Sekunden, die Aufloesung kam zu spaet.
+export const SUCHZEIT = { start: 0.4, ende: 5.4, schluss: 7.4 };
 export const FALTMODELLE = ['hund', 'katze', 'papierschiff', 'hut', 'papierflieger', 'becher'];
 
 const BUNT = ['#3b82f6', '#22c55e', '#f59e0b', '#ec4899', '#a855f7', '#14b8a6'];
@@ -207,14 +208,52 @@ function haende(b, formen) {
    };`, `${OHNE_HEFT} .zahl { position: absolute; top: 800px; width: 220px; height: 220px; display: grid; place-items: center; border-radius: 50%; background: ${FARBE.blau}; color: #fff; font-size: 150px; }`);
 }
 
+// ------------------------------------------------------------------ Abspann: die Verbindung zu LernZeit
+
+export const ABSPANN = 2.6;
+/** Ein Satz, der vom Bild zur App fuehrt. Mit inhalt.abspann aenderbar, mit `false` abschaltbar. */
+export const ABSPANNTEXT = {
+  suchbild: 'Gut hingeschaut! In LernZeit verdienen Kinder mit Aufgaben Handyzeit.',
+  falten: 'Aufgaben lösen, Figuren sammeln, Handyzeit verdienen.',
+  haende: 'In LernZeit verdienen Kinder mit solchen Aufgaben Handyzeit.',
+};
+
+function mitAbspann(blatt, b, formen) {
+  if (b.inhalt.abspann === false) return blatt;
+  const icon = marke().match(/src="([^"]+)"/)[1];
+  const karte = `<div id="abspann" style="position:absolute;inset:0;z-index:50;background:#ffd75e;color:${FARBE.tinte};text-align:center;clip-path:circle(0)">
+    <img src="${icon}" alt="" style="position:absolute;left:400px;top:330px;width:280px;height:280px;border-radius:64px;box-shadow:0 20px 50px rgba(0,0,0,.28)">
+    <div class="gross" style="position:absolute;left:0;right:0;top:640px;font-size:120px">LernZeit</div>
+    <div data-hoehe="330" style="position:absolute;left:100px;right:100px;top:830px;height:330px;font-size:62px;line-height:1.25;font-weight:700;text-wrap:balance">${esc(b.inhalt.abspann ?? ABSPANNTEXT[b.vorlage])}</div>
+    <div style="position:absolute;left:130px;right:130px;top:1190px;padding:34px 20px;border-radius:40px;background:${FARBE.blau};color:#fff;font-size:46px;line-height:1.25;font-weight:800">Im App Store und<br>bei Google Play</div>
+    <div id="abspannfigur" style="position:absolute;left:430px;top:1400px">${klecksi(formen, 'jubel', 220)}</div></div>`;
+  const skript = `<script>{ const vorher = window.render; const D = ${blatt.dauer};
+    window.render = (t) => { const s = t > 100 ? -1 : t - D; vorher(s > 0 ? D : t);
+      const a = document.getElementById('abspann'); a.style.clipPath = 'circle(' + (s > 0 ? weich(s / .35) * 1200 : 0) + 'px at 540px 950px)';
+      document.getElementById('abspannfigur').style.transform = 'translateY(' + (-Math.abs(Math.sin(s * 5)) * 34) + 'px)'; }; }</script>`;
+  return { ...blatt, html: blatt.html.replace('</body>', () => `${karte}${skript}</body>`), dauer: blatt.dauer + ABSPANN };
+}
+
 export function bildformat(b, formen, falten) {
+  return mitAbspann(grundformat(b, formen, falten), b, formen);
+}
+
+const grunddauer = (b, falten) => ({ suchbild: SUCHZEIT.schluss, haende: HAENDEZEIT.schluss }[b.vorlage] ?? faltplan(falten.MODELLE[b.inhalt.modell]).schluss);
+
+function grundformat(b, formen, falten) {
   if (b.vorlage === 'suchbild') return { html: suchbild(b, formen), groesse: GROESSE.reel, dauer: SUCHZEIT.schluss };
   if (b.vorlage === 'haende') return { html: haende(b, formen), groesse: GROESSE.reel, dauer: HAENDEZEIT.schluss };
   return { html: faltreel(b, formen, falten), groesse: GROESSE.reel, dauer: faltplan(falten.MODELLE[b.inhalt.modell]).schluss };
 }
 
 export function bildtoene(b, falten) {
-  if (b.vorlage === 'suchbild') return [...Array.from({ length: 8 }, (_, n) => ({ t: SUCHZEIT.start + n, art: 'tick' })), { t: SUCHZEIT.ende, art: 'geschafft' }];
+  const toene = grundtoene(b, falten);
+  if (b.inhalt.abspann === false) return toene;
+  return [...toene, { t: grunddauer(b, falten) + .1, art: 'blase' }];
+}
+
+function grundtoene(b, falten) {
+  if (b.vorlage === 'suchbild') return [...Array.from({ length: 5 }, (_, n) => ({ t: SUCHZEIT.start + n, art: 'tick' })), { t: SUCHZEIT.ende, art: 'geschafft' }];
   if (b.vorlage === 'haende') return [{ t: HAENDEZEIT.erstes, art: 'blase' }, { t: HAENDEZEIT.loesung1, art: 'geschafft' }, { t: HAENDEZEIT.zweites, art: 'blase' }, ...[0, 1, 2].map((n) => ({ t: HAENDEZEIT.zweites + .5 + n, art: 'tick' })), { t: HAENDEZEIT.loesung2, art: 'geschafft' }];
   const { plan, fertig } = faltplan(falten.MODELLE[b.inhalt.modell]);
   return [...plan.map((p) => ({ t: p.ab + p.dauer * .8, art: 'papier' })), { t: fertig, art: 'geschafft' }];

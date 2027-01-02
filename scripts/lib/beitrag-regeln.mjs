@@ -67,7 +67,7 @@ const HINWEISE = [
 /** Alle Texte, die auf dem Bild oder im Video stehen. */
 export function bildtexte(b) {
   const i = b.inhalt ?? {};
-  return [i.oben, i.frage, ...(i.optionen ?? []), i.erklaerung, i.titel, i.notiz, i.satz, i.quelle, i.schluss,
+  return [i.oben, i.frage, i.abspann, ...(i.optionen ?? []), i.erklaerung, i.titel, i.notiz, i.satz, i.quelle, i.schluss,
     ...(i.punkte ?? []).flatMap((p) => [p.titel, p.text]), ...(i.nachrichten ?? []).map((n) => n.text)]
     .filter((t) => typeof t === 'string' && t.trim());
 }
@@ -141,6 +141,7 @@ export function pruefeBeitrag(b, pruefeMotiv) {
   if (['suchbild', 'falten', 'haende'].includes(b.vorlage)) {
     if (i.welt && !WELTEN[i.welt]) fehler.push(`welt: eine von ${Object.keys(WELTEN).join(', ')}.`);
     if (i.frage && i.frage.length > 42) fehler.push(`${b.vorlage}: frage höchstens 42 Zeichen, das Bild soll wirken.`);
+    if (typeof i.abspann === 'string' && i.abspann.length > 80) fehler.push('abspann: höchstens 80 Zeichen.');
     if (text.length > 260) fehler.push('text: bei Bild-Formaten höchstens 260 Zeichen.');
   }
   if (b.vorlage === 'suchbild' && !SUCHMOTIVE[i.motiv]) fehler.push(`suchbild: motiv eines von ${Object.keys(SUCHMOTIVE).join(', ')}.`);
