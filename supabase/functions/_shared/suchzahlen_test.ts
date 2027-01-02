@@ -48,10 +48,10 @@ Deno.test('Schluessel: auch mit echten Zeilenumbruechen, BOM oder doppelt maskie
   const roh = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('pkcs8', paar.privateKey))));
   const gut = JSON.stringify({ type: 'service_account', private_key: `-----BEGIN PRIVATE KEY-----\n${roh.replace(/(.{64})/g, '$1\n')}\n-----END PRIVATE KEY-----\n`, client_email: 'a@b.iam.gserviceaccount.com' }, null, 2);
   const antwort = (() => Promise.resolve(new Response('{"access_token":"t"}'))) as unknown as typeof fetch;
-  for (const text of [gut, '\uFEFF' + gut, gut.replaceAll('\\n', '\n'), gut.replaceAll('\\n', '\\\\n'), `'${gut}'`, JSON.stringify(gut)]) {
+  for (const text of [gut, '\uFEFF' + gut, gut.replaceAll('\\n', '\n'), gut.replaceAll('\\n', '\\\\n'), `'${gut}'`, JSON.stringify(gut), gut.replaceAll('\\n', 'n')]) {
     if (await zugang(text, new Date(), antwort) !== 't') throw new Error('nicht gelesen');
   }
-  for (const [text, grund] of [['abc', 'schluessel_ohne_adresse'], ['{"client_email":"a@b"}', 'schluessel_ohne_schluessel'], ['{"client_email":"a@b","private_key":"-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----"}', 'schluessel_beschaedigt']]) {
+  for (const [text, grund] of [['abc', 'schluessel_ohne_adresse'], ['{"client_email":"a@b"}', 'schluessel_ohne_schluessel'], ['{"client_email":"a@b","private_key":"-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----"}', 'schluessel_unvollstaendig']]) {
     let m = ''; try { await zugang(text, new Date(), antwort); } catch (e) { m = (e as Error).message; }
     if (m !== grund) throw new Error(`${grund} erwartet, war ${m}`);
   }
