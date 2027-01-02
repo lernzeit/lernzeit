@@ -21,7 +21,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { demoAntworten } from './lib/demo-aufgaben.mjs';
+import { demoAntworten, festerZufall, startwertFuerRunde } from './lib/demo-aufgaben.mjs';
 import { chromium } from 'playwright';
 
 const ZIEL = 'public/landing';
@@ -32,6 +32,8 @@ const AUS = 600; // Breite der Ergebnisse (Handy auf der Seite ca. 300 px, also 
 
 /** Klasse 3, Mathe, aus dem Vorrat der Proberunde */
 const ANTWORT = await demoAntworten(3);
+/** Im ersten Bild steht die Rundungsaufgabe, danach wird getippt. */
+const STARTWERT = await startwertFuerRunde(3, 'math', (r) => r[0].questionText.startsWith('Welche Zahl gerundet') && !r[1].options && !r[2].options);
 
 const ff = (args) => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
 
@@ -60,9 +62,12 @@ try {
     }
     await page.waitForTimeout(600);
     await halt('klasse');
+    await page.evaluate(festerZufall, STARTWERT);
     await page.getByRole('button', { name: 'Klasse 3', exact: true }).click();
+    await page.mouse.move(1, 1); // sonst wirkt eine Antwort unter dem Zeiger schon gewählt
     await page.waitForFunction((f) => f.some((x) => document.body.innerText.includes(x)), Object.keys(ANTWORT));
     await page.waitForTimeout(600);
+    if (!(await page.locator('body').innerText()).includes('Welche Zahl gerundet')) throw new Error('Die Aufnahme beginnt nicht mit der Rundungsaufgabe.');
   };
 
   // 1. Standbilder: ohne zoom, mit doppelter Pixeldichte (zoom verzerrt manche Raster)

@@ -44,7 +44,7 @@ export const DEMO_MATHE: Record<number, DemoAufgabe[]> = {
     t('Was ist das Doppelte von 150?', '300'),
     t('Wie viel ist 125 + 78?', '203', 'medium'),
     t('Wie viel ist 300 - 145?', '155', 'medium'),
-    w('Welche Zahl gerundet auf Zehner ergibt 80?', ['74', '77', '86', '91'], '77', 'medium'),
+    w('Welche Zahl gerundet auf Zehner ergibt 80?', ['71', '77', '86', '89'], '77', 'medium'),
     t('Wie viel ist 4 · 60?', '240', 'medium'),
     t('Wie viele Zentimeter sind 3 Meter?', '300', 'medium'),
     t('Wie viele Minuten sind 2 Stunden?', '120', 'medium'),

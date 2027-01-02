@@ -38,7 +38,7 @@ export const DEMO_DEUTSCH: Record<number, DemoAufgabe[]> = {
   3: [
     w('Welches Wort ist ein Nomen?', ['laufen', 'schnell', 'Haus', 'blau'], 'Haus'),
     w('Welches Wort ist ein Verb?', ['Sonne', 'schön', 'singen', 'rot'], 'singen'),
-    w('Welches Wort schreibt man groß?', ['SCHNELL', 'BAUM', 'LACHEN'], 'BAUM'),
+    w('Welches Wort schreibt man groß?', ['schnell', 'gelb', 'hund', 'lachen'], 'hund'),
     w('Wie heißt das Gegenteil von „hell“?', ['bunt', 'dunkel', 'leise'], 'dunkel'),
     w('Welcher Satz ist eine Frage?', ['Kommst du mit?', 'Ich komme mit.', 'Komm mit!'], 'Kommst du mit?'),
     w('Welches Wort steht im Wörterbuch zuerst?', ['Baum', 'Apfel', 'Hut'], 'Apfel'),
